@@ -8,12 +8,13 @@
 | 项 | 状态 |
 |---|---|
 | 当前版本 | **v1.6.0**（已发布，2026-12-03） |
-| 最近发布内容 | MCP Server（AI Agent 接入）：stdio 本地/远程双模式、12+1 工具 |
+| 最近发布内容 | **v1.6.0**：证书明细显示 DNS 提供商（DNS-01）+ IIS「名称」列（FriendlyName）修复 |
+| 最近版本线 | v1.4.0（MCP stdio）→ v1.5.0（MCP HTTP + 审计归属）→ v1.5.1（PFX legacy 兼容）→ **v1.6.0**（DNS 提供商 + IIS 名称列） |
 | 仓库同步 | GitHub `iamartinlong/Argus`（主）+ 内网 gitea（`origin`，main + tag 同步） |
 | CI | 4 job（Go vet+test / Web typecheck+build / Cross-build / Docs Pages）+ Release（tag 触发，6 平台 zip + SHA256SUMS） |
 | 未发布改动 | 无（CHANGELOG 无 `[未发布]` 段） |
 | 测试 | **Go 381 个用例 + 前端 90 个全绿**；Go 函数级覆盖率 47.8% |
-| MCP 能力 | stdio 本地+远程（v1.4.0）+ **HTTP 传输 /mcp（未发版，见 §2.8）**；resources/prompts/OAuth 未做 |
+| MCP 能力 | stdio 本地+远程（v1.4.0）+ **HTTP 传输 /mcp（v1.5.0 已发布，见 §2.8）**；resources/prompts/OAuth 未做 |
 | 本地开发实例 | **已关闭**（2026-11-03）：8443 服务已停、端口释放、浏览器标签页已关；临时配置 `%TEMP%\opencode\argus-web\` 保留备用。数据 `data/argus.db` 原样保留（含 `admin` 账号） |
 
 ## 2. 本次工作日志
