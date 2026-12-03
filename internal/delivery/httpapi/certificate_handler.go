@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/base64"
 	"net/http"
 	"time"
@@ -8,8 +9,8 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/iamartinlong/Argus/internal/application"
-	"github.com/iamartinlong/Argus/internal/infrastructure/certbundle"
 	"github.com/iamartinlong/Argus/internal/domain"
+	"github.com/iamartinlong/Argus/internal/infrastructure/certbundle"
 )
 
 type certResponse struct {
@@ -33,6 +34,11 @@ type certResponse struct {
 	CreatedAt       string   `json:"created_at"`
 	UpdatedAt       string   `json:"updated_at"`
 	DaysToExpire    int64    `json:"days_to_expire"`
+	// DNS-01 验证凭据来源（明细展示用；凭据本身永不返回）
+	DNSProviderAccountID   string `json:"dns_provider_account_id"`   // 绑定的 DNS 验证账户 ID（空=未用账户）
+	DNSProviderAccountName string `json:"dns_provider_account_name"` // 账户名称（账户已删则为空）
+	DNSProvider            string `json:"dns_provider"`              // alidns/cloudflare/dnspod/godaddy
+	DNSManualConfig        bool   `json:"dns_manual_config"`         // true=未绑账户但签发时手动填了凭据
 }
 
 func toCertResponse(c *domain.Certificate) certResponse {
@@ -61,7 +67,28 @@ func toCertResponse(c *domain.Certificate) certResponse {
 		CreatedAt:       c.CreatedAt.Format(time.RFC3339),
 		UpdatedAt:       c.UpdatedAt.Format(time.RFC3339),
 		DaysToExpire:    days,
+		// DNS 凭据来源：账户 ID 直接来自证书；账户名/provider 需另查（见 enrichDNS）
+		DNSProviderAccountID: c.DNSProviderAccountID,
+		DNSManualConfig:      c.DNSProviderAccountID == "" && c.DNSConfigEnc != "",
 	}
+}
+
+// enrichDNS 用 id→账户 映射补全 DNS 账户的名称与 provider。
+// accounts 为 nil 时不做解析（仅保留 ID 与手动凭据标记）。
+func enrichDNS(resp certResponse, c *domain.Certificate, accounts map[string]*domain.DnsProviderAccount) certResponse {
+	if c.DNSProviderAccountID == "" || accounts == nil {
+		return resp
+	}
+	if acc, ok := accounts[c.DNSProviderAccountID]; ok {
+		resp.DNSProviderAccountName = acc.Name
+		resp.DNSProvider = string(acc.Provider)
+	}
+	return resp
+}
+
+// toCertResponseWithDNS 基础转换 + DNS 账户解析
+func toCertResponseWithDNS(c *domain.Certificate, accounts map[string]*domain.DnsProviderAccount) certResponse {
+	return enrichDNS(toCertResponse(c), c, accounts)
 }
 
 // notifyEventStrings 通知事件转字符串切片；nil → 空切片
@@ -91,13 +118,13 @@ func nonNilStrings(s []string) []string {
 }
 
 type orderResponse struct {
-	ID            string `json:"id"`
-	Type          string `json:"type"`
-	Status        string `json:"status"`
-	Error         string `json:"error"`
-	Attempts      int    `json:"attempts"`
-	StartedAt     string `json:"started_at"`
-	FinishedAt    string `json:"finished_at"`
+	ID         string `json:"id"`
+	Type       string `json:"type"`
+	Status     string `json:"status"`
+	Error      string `json:"error"`
+	Attempts   int    `json:"attempts"`
+	StartedAt  string `json:"started_at"`
+	FinishedAt string `json:"finished_at"`
 }
 
 func toOrderResponse(o *domain.Order) orderResponse {
@@ -151,14 +178,32 @@ func notifyEventsFromStrings(in []string) []domain.NotificationEvent {
 }
 
 type CertificateHandler struct {
-	certs    *application.CertificateService
-	deploy   *application.DeployService
-	cryptor  application.Cryptor
-	audit    domain.AuditStore
+	certs       *application.CertificateService
+	deploy      *application.DeployService
+	dnsAccounts *application.DnsProviderAccountService
+	cryptor     application.Cryptor
+	audit       domain.AuditStore
 }
 
-func newCertificateHandler(certs *application.CertificateService, deploy *application.DeployService, cryptor application.Cryptor, audit domain.AuditStore) *CertificateHandler {
-	return &CertificateHandler{certs: certs, deploy: deploy, cryptor: cryptor, audit: audit}
+func newCertificateHandler(certs *application.CertificateService, deploy *application.DeployService, dnsAccounts *application.DnsProviderAccountService, cryptor application.Cryptor, audit domain.AuditStore) *CertificateHandler {
+	return &CertificateHandler{certs: certs, deploy: deploy, dnsAccounts: dnsAccounts, cryptor: cryptor, audit: audit}
+}
+
+// dnsAccountsMap 一次性拉取 DNS 账户并建 id→账户 映射（避免逐证书查询）。
+// 出错时返回 nil：明细退化为只显示账户 ID，不影响主流程。
+func (h *CertificateHandler) dnsAccountsMap(ctx context.Context) map[string]*domain.DnsProviderAccount {
+	if h.dnsAccounts == nil {
+		return nil
+	}
+	list, err := h.dnsAccounts.List(ctx)
+	if err != nil {
+		return nil
+	}
+	m := make(map[string]*domain.DnsProviderAccount, len(list))
+	for _, a := range list {
+		m[a.ID] = a
+	}
+	return m
 }
 
 func (h *CertificateHandler) Routes() chi.Router {
@@ -307,7 +352,7 @@ func (h *CertificateHandler) updateTargets(w http.ResponseWriter, r *http.Reques
 		writeError(w, r, mapError(err), err.Error())
 		return
 	}
-	writeOK(w, r, toCertResponse(cert))
+	writeOK(w, r, toCertResponseWithDNS(cert, h.dnsAccountsMap(r.Context())))
 }
 
 // updateNotifyEvents 更新证书的通知事件订阅（签发后可随时调整）
@@ -322,7 +367,7 @@ func (h *CertificateHandler) updateNotifyEvents(w http.ResponseWriter, r *http.R
 		writeError(w, r, mapError(err), err.Error())
 		return
 	}
-	writeOK(w, r, toCertResponse(cert))
+	writeOK(w, r, toCertResponseWithDNS(cert, h.dnsAccountsMap(r.Context())))
 }
 
 func (h *CertificateHandler) deployCert(w http.ResponseWriter, r *http.Request) {
@@ -370,9 +415,10 @@ func (h *CertificateHandler) list(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, mapError(err), err.Error())
 		return
 	}
+	accounts := h.dnsAccountsMap(r.Context())
 	out := make([]certResponse, 0, len(certs))
 	for _, c := range certs {
-		out = append(out, toCertResponse(c))
+		out = append(out, toCertResponseWithDNS(c, accounts))
 	}
 	writeOK(w, r, out)
 }
@@ -398,14 +444,14 @@ func (h *CertificateHandler) issue(w http.ResponseWriter, r *http.Request) {
 		// 签发失败但证书记录已建立（cert 非 nil），返回 422 携带证书信息（错误信封）
 		if status == http.StatusInternalServerError && cert != nil {
 			writeErrorWithData(w, r, http.StatusUnprocessableEntity, err.Error(), map[string]any{
-				"certificate": toCertResponse(cert),
+				"certificate": toCertResponseWithDNS(cert, h.dnsAccountsMap(r.Context())),
 			})
 			return
 		}
 		writeError(w, r, status, err.Error())
 		return
 	}
-	writeJSON(w, r, http.StatusCreated, toCertResponse(cert))
+	writeJSON(w, r, http.StatusCreated, toCertResponseWithDNS(cert, h.dnsAccountsMap(r.Context())))
 }
 
 func (h *CertificateHandler) get(w http.ResponseWriter, r *http.Request) {
@@ -414,7 +460,7 @@ func (h *CertificateHandler) get(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, mapError(err), err.Error())
 		return
 	}
-	writeOK(w, r, toCertResponse(cert))
+	writeOK(w, r, toCertResponseWithDNS(cert, h.dnsAccountsMap(r.Context())))
 }
 
 func (h *CertificateHandler) orders(w http.ResponseWriter, r *http.Request) {
@@ -446,7 +492,7 @@ func (h *CertificateHandler) renew(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, mapError(err), err.Error())
 		return
 	}
-	writeOK(w, r, toCertResponse(cert))
+	writeOK(w, r, toCertResponseWithDNS(cert, h.dnsAccountsMap(r.Context())))
 }
 
 func (h *CertificateHandler) revoke(w http.ResponseWriter, r *http.Request) {
@@ -500,7 +546,7 @@ func (h *CertificateHandler) importCert(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
-	writeJSON(w, r, http.StatusCreated, toCertResponse(cert))
+	writeJSON(w, r, http.StatusCreated, toCertResponseWithDNS(cert, h.dnsAccountsMap(r.Context())))
 }
 
 func (h *CertificateHandler) download(w http.ResponseWriter, r *http.Request) {

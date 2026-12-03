@@ -41,6 +41,10 @@ const certFactory = (overrides: Partial<Certificate> = {}): Certificate => ({
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
   days_to_expire: 20,
+  dns_provider_account_id: "",
+  dns_provider_account_name: "",
+  dns_provider: "",
+  dns_manual_config: false,
   ...overrides,
 })
 
@@ -71,6 +75,46 @@ async function waitLoaded() {
   // 域名同时出现在标题与 SAN 区，用 findAllByText 等待加载完成
   await screen.findAllByText("detail.example.com")
 }
+
+describe("CertificateDetailPage DNS 提供商展示", () => {
+  beforeEach(() => {
+    apiMock.get.mockReset()
+    apiMock.post.mockReset()
+    apiMock.put.mockReset()
+    apiMock.post.mockResolvedValue({ data: { code: 0 } })
+    apiMock.put.mockResolvedValue({ data: { code: 0 } })
+  })
+
+  it("绑定 DNS 账户时显示「账户名（provider）」", async () => {
+    mockCert(certFactory({
+      dns_provider_account_id: "acc-1",
+      dns_provider_account_name: "生产 Cloudflare",
+      dns_provider: "cloudflare",
+    }))
+    renderPage()
+    await waitLoaded()
+
+    expect(screen.getByText("DNS 提供商")).toBeInTheDocument()
+    expect(screen.getByText("生产 Cloudflare（cloudflare）")).toBeInTheDocument()
+  })
+
+  it("仅有手动凭据时显示「手动填写凭据」", async () => {
+    mockCert(certFactory({ dns_manual_config: true }))
+    renderPage()
+    await waitLoaded()
+
+    expect(screen.getByText("DNS 提供商")).toBeInTheDocument()
+    expect(screen.getByText("手动填写凭据")).toBeInTheDocument()
+  })
+
+  it("http01 证书不显示 DNS 提供商行", async () => {
+    mockCert(certFactory({ verification: "http01" }))
+    renderPage()
+    await waitLoaded()
+
+    expect(screen.queryByText("DNS 提供商")).not.toBeInTheDocument()
+  })
+})
 
 describe("CertificateDetailPage 操作按钮守卫", () => {
   beforeEach(() => {

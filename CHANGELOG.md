@@ -7,6 +7,15 @@
 
 ## [未发布]
 
+### 新增
+
+- **证书明细显示 DNS 提供商**：DNS-01 签发的证书此前只显示「验证方式」，看不出用的是哪个 DNS 账户/服务商
+  - 证书详情新增「DNS 提供商」一行（仅 `verification=dns01` 时显示）：绑定了 DNS 验证账户时显示 `账户名（provider）`（如 `生产 Cloudflare（cloudflare）`）
+  - 兼容旧数据：只有 `DNSConfigEnc`（签发时手动填凭据）的证书显示「手动填写凭据」；账户已删除时显示截断的账户 ID
+  - API `certResponse` 增 `dns_provider_account_id` / `dns_provider_account_name` / `dns_provider` / `dns_manual_config`；列表与详情按请求一次性拉取账户映射（非逐证书查询）
+  - 只暴露账户名与 provider，**凭据永不返回**
+  - 测试：后端 6 例（绑定账户/手动凭据/账户已删/查询失败降级/http01 无字段/凭据不外泄）、前端 3 例（展示三种形态）
+
 ### 修复
 
 - **IIS「服务器证书」列表的「名称」列为空**：该列读的是证书 **FriendlyName**，而 `Import-PfxCertificate` 不会设置它

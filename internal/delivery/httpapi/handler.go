@@ -95,7 +95,7 @@ func NewHandler(cfg config.Config, deps HandlerDeps) *Handler {
 	}
 	authHandler := newAuthHandler(deps.Auth, deps.AccessTTL, deps.RefreshTTL, cfg.Auth.CookieSecure)
 	userHandler := newUserHandler(deps.UserService)
-	certHandler := newCertificateHandler(deps.CertService, deps.DeployService, deps.Cryptor, deps.AuditService)
+	certHandler := newCertificateHandler(deps.CertService, deps.DeployService, deps.DnsAccountService, deps.Cryptor, deps.AuditService)
 	accountHandler := newAccountHandler(deps.AccountService, deps.ProviderNames)
 	dnsAccountHandler := newDnsAccountHandler(deps.DnsAccountService)
 	domainHandler := newDomainHandler(deps.DomainService, cfg.Scheduler.RenewDaysBefore)

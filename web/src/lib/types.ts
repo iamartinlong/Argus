@@ -16,6 +16,12 @@ export interface Certificate {
   created_at: string
   updated_at: string
   days_to_expire: number
+  /** DNS-01 验证凭据来源（凭据本身永不返回） */
+  dns_provider_account_id: string
+  dns_provider_account_name: string
+  dns_provider: string
+  /** true = 未绑账户但签发时手动填了凭据 */
+  dns_manual_config: boolean
 }
 
 export interface Order {

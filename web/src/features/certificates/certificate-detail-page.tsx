@@ -327,6 +327,21 @@ export function CertificateDetailPage() {
             <p className="text-muted-foreground">验证方式</p>
             <p>{cert.verification || "-"}</p>
           </div>
+          {/* DNS-01 才显示凭据来源；http01 / 导入证书无此项 */}
+          {cert.verification === "dns01" && (
+            <div className="space-y-1">
+              <p className="text-muted-foreground">DNS 提供商</p>
+              <p>
+                {cert.dns_provider_account_name
+                  ? `${cert.dns_provider_account_name}${cert.dns_provider ? `（${cert.dns_provider}）` : ""}`
+                  : cert.dns_manual_config
+                    ? "手动填写凭据"
+                    : cert.dns_provider_account_id
+                      ? `已删除的账户（${cert.dns_provider_account_id.slice(0, 8)}…）`
+                      : "-"}
+              </p>
+            </div>
+          )}
           <div className="space-y-1">
             <p className="text-muted-foreground">部署目标</p>
             <div className="flex gap-1 flex-wrap items-center">
