@@ -117,49 +117,88 @@ describe("CertificateDetailPage DNS 提供商展示", () => {
   })
 })
 
-describe("CertificateDetailPage 自动续期开关（T16）", () => {
-  beforeEach(() => {
-    apiMock.get.mockReset()
-    apiMock.post.mockReset()
-    apiMock.put.mockReset()
-    apiMock.post.mockResolvedValue({ data: { code: 0 } })
-    apiMock.put.mockResolvedValue({ data: { code: 0 } })
-  })
-
-  it("开启状态：显示开关与说明，点击后调用 PUT /auto-renew", async () => {
-    mockCert(certFactory({ auto_renew: true }))
-    renderPage()
-    await waitLoaded()
-
-    const sw = screen.getByRole("switch", { name: /自动续期/ })
-    expect(sw).toBeChecked()
-    await userEvent.click(sw)
-    await waitFor(() => {
-      expect(apiMock.put).toHaveBeenCalledWith("/certificates/cert-1/auto-renew", { enabled: false })
-    })
-  })
-
-  it("关闭状态：说明文字提示仍会发送到期提醒", async () => {
-    mockCert(certFactory({ auto_renew: false }))
-    renderPage()
-    await waitLoaded()
-
-    expect(screen.getByText(/不会自动续期，仍会收到到期提醒/)).toBeInTheDocument()
-  })
-
-  it("导入证书：开关禁用并说明无法续期", async () => {
-    mockCert(certFactory({ provider: "import", auto_renew: true }))
-    renderPage()
-    await waitLoaded()
-
+describe("CertificateDetailPage 自动续期开关（T16）", () => {
+
+  beforeEach(() => {
+
+    apiMock.get.mockReset()
+
+    apiMock.post.mockReset()
+
+    apiMock.put.mockReset()
+
+    apiMock.post.mockResolvedValue({ data: { code: 0 } })
+
+    apiMock.put.mockResolvedValue({ data: { code: 0 } })
+
+  })
+
+
+
+  it("开启状态：显示开关与说明，点击后调用 PUT /auto-renew", async () => {
+
+    mockCert(certFactory({ auto_renew: true }))
+
+    renderPage()
+
+    await waitLoaded()
+
+
+
+    const sw = screen.getByRole("switch", { name: /自动续期/ })
+
+    expect(sw).toBeChecked()
+
+    await userEvent.click(sw)
+
+    await waitFor(() => {
+
+      expect(apiMock.put).toHaveBeenCalledWith("/certificates/cert-1/auto-renew", { enabled: false })
+
+    })
+
+  })
+
+
+
+  it("关闭状态：说明文字提示仍会发送到期提醒", async () => {
+
+    mockCert(certFactory({ auto_renew: false }))
+
+    renderPage()
+
+    await waitLoaded()
+
+
+
+    expect(screen.getByText(/不会自动续期，仍会收到到期提醒/)).toBeInTheDocument()
+
+  })
+
+
+
+  it("导入证书：开关禁用并说明无法续期", async () => {
+
+    mockCert(certFactory({ provider: "import", auto_renew: true }))
+
+    renderPage()
+
+    await waitLoaded()
+
+
+
     // 行为断言：点击也不应发起请求（无论底层是否渲染原生 disabled）
     const sw = screen.getByRole("switch", { name: /自动续期/ })
     await userEvent.click(sw)
     expect(apiMock.put).not.toHaveBeenCalled()
-    expect(screen.getByText("导入证书无法续期")).toBeInTheDocument()
-  })
-})
-
+    expect(screen.getByText("导入证书无法续期")).toBeInTheDocument()
+
+  })
+
+})
+
+
+
 describe("CertificateDetailPage 操作按钮守卫", () => {
   beforeEach(() => {
     apiMock.get.mockReset()
