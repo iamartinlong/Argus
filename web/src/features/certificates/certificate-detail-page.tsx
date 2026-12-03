@@ -4,6 +4,7 @@ import { Download, RefreshCw, Ban, ArrowLeft, Rocket, Loader2, Eye, Copy, Check,
 import { toast } from "sonner"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
@@ -128,6 +129,17 @@ export function CertificateDetailPage() {
       setRenewConfirmOpen(false)
       toast.error(getErrorMessage(err))
     },
+  })
+  const autoRenew = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      await api.put(`/certificates/${id}/auto-renew`, { enabled })
+    },
+    onSuccess: (_data, enabled) => {
+      toast.success(enabled ? "已开启自动续期" : "已关闭自动续期（仍会发送到期提醒）")
+      queryClient.invalidateQueries({ queryKey: ["certificate", id] })
+      queryClient.invalidateQueries({ queryKey: ["certificates"] })
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
   })
 
   const revoke = useMutation({
@@ -326,6 +338,27 @@ export function CertificateDetailPage() {
           <div className="space-y-1">
             <p className="text-muted-foreground">验证方式</p>
             <p>{cert.verification || "-"}</p>
+          </div>
+          <div className="space-y-1">
+            <p className="text-muted-foreground">自动续期</p>
+            <div className="flex items-center gap-2">
+              <Switch
+                checked={cert.auto_renew}
+                disabled={cert.provider === "import" || autoRenew.isPending}
+                onCheckedChange={(v: boolean) => {
+                  // 双保险：即使 disabled 未被底层组件完全接管，也不对导入证书发请求
+                  if (cert.provider !== "import") autoRenew.mutate(v)
+                }}
+                aria-label="自动续期开关"
+              />
+              <span className="text-xs text-muted-foreground">
+                {cert.provider === "import"
+                  ? "导入证书无法续期"
+                  : cert.auto_renew
+                    ? "到期前自动续期；关闭后仅发送到期提醒"
+                    : "已关闭：不会自动续期，仍会收到到期提醒"}
+              </span>
+            </div>
           </div>
           {/* DNS-01 才显示凭据来源；http01 / 导入证书无此项 */}
           {cert.verification === "dns01" && (

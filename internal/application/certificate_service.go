@@ -33,18 +33,18 @@ type Cryptor interface {
 }
 
 type CertificateService struct {
-	certs      domain.CertificateStore
-	orders     domain.OrderStore
-	accounts   domain.ProviderAccountStore
+	certs       domain.CertificateStore
+	orders      domain.OrderStore
+	accounts    domain.ProviderAccountStore
 	dnsAccounts domain.DnsProviderAccountStore
-	domains    domain.DomainStore // 域名台账（可选）：签发时按 primary domain 落引用与副本
-	contacts   domain.ContactStore
-	audit      domain.AuditStore
-	providers  ProviderEngine
-	cryptor    Cryptor
-	clock      Clock
-	httpPort   int // HTTP-01 验证服务器端口（0 默认 80）
-	bus        *EventBus
+	domains     domain.DomainStore // 域名台账（可选）：签发时按 primary domain 落引用与副本
+	contacts    domain.ContactStore
+	audit       domain.AuditStore
+	providers   ProviderEngine
+	cryptor     Cryptor
+	clock       Clock
+	httpPort    int // HTTP-01 验证服务器端口（0 默认 80）
+	bus         *EventBus
 	// renewMu 按 certID 互斥：cron 扫描/手动续期/批量续期并发触发同一证书时串行化，
 	// 避免重复 ACME 下单（易触发 CA 速率限制）与记录互相覆盖
 	renewMu sync.Map
@@ -107,9 +107,9 @@ type IssueInput struct {
 	ContactID            string // 云渠道签发时使用的申请人；空则用全局第一个
 	Verification         domain.VerificationType
 	DNSConfig            map[string]string
-	DNSProviderAccountID string // DNS 验证账户（可空，向后兼容旧 DNSConfig）
-	DeployTargetIDs      []string // 签发成功后自动部署的目标
-	CSRPEM               string   // 外部 CSR 模式（私钥保留在客户端，仅 ACME 渠道）
+	DNSProviderAccountID string                     // DNS 验证账户（可空，向后兼容旧 DNSConfig）
+	DeployTargetIDs      []string                   // 签发成功后自动部署的目标
+	CSRPEM               string                     // 外部 CSR 模式（私钥保留在客户端，仅 ACME 渠道）
 	NotifyEvents         []domain.NotificationEvent // 该证书订阅的通知事件（空=全部）
 }
 
@@ -151,10 +151,11 @@ func (s *CertificateService) Issue(ctx context.Context, input IssueInput) (*doma
 		Status:               domain.StatusPending,
 		AccountID:            account.ID,
 		Verification:         input.Verification,
+		AutoRenew:            true, // 新建证书默认参与自动续期
 		DNSProviderAccountID: input.DNSProviderAccountID,
 		DeployTargetIDs:      input.DeployTargetIDs,
-		NotifyEvents:          dedupNotifyEvents(input.NotifyEvents),
-		CreatedAt:             s.clock.Now(),
+		NotifyEvents:         dedupNotifyEvents(input.NotifyEvents),
+		CreatedAt:            s.clock.Now(),
 		UpdatedAt:            s.clock.Now(),
 	}
 	if len(input.Domains) > 0 {
@@ -494,6 +495,7 @@ func (s *CertificateService) Import(
 		PrimaryDomain:  normalized[0],
 		Provider:       "import",
 		Status:         domain.StatusValid,
+		AutoRenew:      true, // 值虽为 true，但调度器按 provider=import 跳过（不可续期）
 		NotBefore:      nb,
 		NotAfter:       na,
 		CertificatePEM: certPEM,
@@ -501,8 +503,8 @@ func (s *CertificateService) Import(
 		Verification:   verification,
 		DomainID:       domainID,
 		DomainName:     domainName,
-		NotifyEvents:    dedupNotifyEvents(notifyEvents),
-		CreatedAt:       s.clock.Now(),
+		NotifyEvents:   dedupNotifyEvents(notifyEvents),
+		CreatedAt:      s.clock.Now(),
 		UpdatedAt:      s.clock.Now(),
 	}
 	if err := s.certs.Create(ctx, cert); err != nil {
@@ -629,6 +631,34 @@ func (s *CertificateService) UpdateTargets(ctx context.Context, certID string, t
 	}
 	s.auditAction(ctx, nil, domain.AuditCertTargets, cert.PrimaryDomain, "targets="+strings.Join(targetIDs, ","))
 	return nil
+}
+
+// SetAutoRenew 开关证书的自动续期（T16）。
+// 关闭后调度器不再自动续期，但**仍会发送到期提醒**——避免用户以为"关了续期
+// 就没人管了"。导入证书与 CSR 模式本就不可续期，此处直接拒绝，避免设置一个
+// 无意义的标志。
+func (s *CertificateService) SetAutoRenew(ctx context.Context, certID string, enabled bool) (*domain.Certificate, error) {
+	cert, err := s.certs.GetByID(ctx, certID)
+	if err != nil {
+		return nil, err
+	}
+	if cert.Provider == "import" {
+		return nil, fmt.Errorf("%w: 导入的证书无法续期，无需设置自动续期", domain.ErrInvalidArgument)
+	}
+	if cert.NotAfter.IsZero() && cert.PrivateKeyEnc == "" {
+		return nil, fmt.Errorf("%w: CSR 模式证书私钥不在服务端，无法自动续期", domain.ErrInvalidArgument)
+	}
+	cert.AutoRenew = enabled
+	cert.UpdatedAt = s.clock.Now()
+	if err := s.certs.Update(ctx, cert); err != nil {
+		return nil, err
+	}
+	detail := "auto_renew=off"
+	if enabled {
+		detail = "auto_renew=on"
+	}
+	s.auditAction(ctx, nil, domain.AuditCertAutoRenew, cert.PrimaryDomain, detail)
+	return cert, nil
 }
 
 // UpdateNotifyEvents 更新证书的通知事件订阅（签发后可在详情页调整）

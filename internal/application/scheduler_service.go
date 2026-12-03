@@ -104,6 +104,15 @@ func (s *SchedulerService) RunScan(ctx context.Context) (string, error) {
 		// 自动续期：有效/即将到期且到期 < renewDays 天
 		if (cert.Status == domain.StatusValid || cert.Status == domain.StatusExpiring) &&
 			!cert.NotAfter.IsZero() && now.Add(time.Duration(s.renewDays)*24*time.Hour).After(cert.NotAfter) {
+			// T16：用户关闭了自动续期。跳过续期，但**继续走到期通知**——
+			// 关闭的只是"自动续期"，不是"到期提醒"。
+			if !cert.AutoRenew {
+				summary.RenewSkipped = append(summary.RenewSkipped, domain.SkippedInfo{Domain: cert.PrimaryDomain, Reason: "auto_renew_off"})
+				if sent := s.notifyExpiryIfDueWithResult(ctx, cert, now); sent {
+					summary.NotifySent++
+				}
+				continue
+			}
 			if cert.Provider == "import" {
 				// 导入证书无签发渠道，跳过续期；但**仍要走到期通知分支**——
 				// 否则 renew_days_before ≥ expiryDays 最大档位时，导入证书永远收不到提醒

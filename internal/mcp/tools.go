@@ -396,6 +396,7 @@ func certBrief(c *domain.Certificate, now time.Time) map[string]any {
 		"days_to_expire": days,
 		"verification":   string(c.Verification),
 		"deploy_targets": c.DeployTargetIDs,
+		"auto_renew":     c.AutoRenew,
 	}
 }
 

@@ -82,6 +82,11 @@ func (f *fakeTaskRunner) RunTaskWithSummary(_ context.Context, typ domain.TaskTy
 }
 
 func newTestScheduler(certs []*domain.Certificate) (*SchedulerService, *fakeCertOps, *fakeNotifier, *fakeRuleStore) {
+	// 测试夹具默认开启自动续期（T16 后零值为 false 会被调度器跳过）；
+	// 需要测试「关闭续期」的用例自行覆盖为 false。
+	for _, c := range certs {
+		c.AutoRenew = true
+	}
 	ops := &fakeCertOps{certs: certs}
 	notifier := &fakeNotifier{}
 	rules := newFakeRuleStore()
@@ -341,6 +346,7 @@ func TestRenewTaskLoggedIndividually(t *testing.T) {
 	expiring := &domain.Certificate{
 		ID: "cert-log", PrimaryDomain: "log.example.com",
 		Status: domain.StatusValid, NotAfter: time.Now().Add(10 * 24 * time.Hour),
+		AutoRenew: true, // 该用例自建 ops，不经 newTestScheduler 的默认值
 	}
 	ops := &fakeCertOps{certs: []*domain.Certificate{expiring}}
 	tasks := &fakeTaskRunner{}

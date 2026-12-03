@@ -22,6 +22,8 @@ export interface Certificate {
   dns_provider: string
   /** true = 未绑账户但签发时手动填了凭据 */
   dns_manual_config: boolean
+  /** 是否参与调度器自动续期（关闭后仍收到期提醒） */
+  auto_renew: boolean
 }
 
 export interface Order {

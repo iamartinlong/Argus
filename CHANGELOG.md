@@ -5,6 +5,19 @@
 
 > 1.0.x 为公开仓库建立前发布的版本，此处保留变更摘要；提交历史未随公开仓库迁移。
 
+## [未发布]
+
+### 新增
+
+- **单证书关闭自动续期**：详情页新增「自动续期」开关，可让某张证书退出调度器的自动续期
+  - 关闭后**仍会发送到期提醒**（关闭的是"自动续期"，不是"到期提醒"）——与导入证书同款处理，避免用户以为"没人管了"
+  - 新建证书默认开启；导入证书的开关置灰并提示「导入证书无法续期」
+  - 数据：`certificates.auto_renew`（迁移 id=20，SQLite `INTEGER DEFAULT 1` / PG `BOOLEAN DEFAULT TRUE`），store 读写同步
+  - API：`certResponse.auto_renew` + `PUT /certificates/{id}/auto-renew`（admin/operator，审计 `certificate.auto_renew`）
+  - 调度器：跳过续期时在 scan summary 记 `auto_renew_off`，便于排障
+  - MCP：`certBrief` 带 `auto_renew` 字段
+  - 测试：调度器「关闭不续期但仍发提醒」「开启照常续期」、service 开关与审计、拒绝导入证书；前端开关交互/关闭态文案/导入置灰
+
 ## [1.6.0] - 2026-12-03
 
 ### 新增

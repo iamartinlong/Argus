@@ -25,30 +25,33 @@ func (v VerificationType) Valid() bool {
 }
 
 type Certificate struct {
-	ID             string
-	Domains        []string
-	PrimaryDomain  string
-	Provider       string // acme | aliyun | tencent | import
-	Status         CertificateStatus
-	IssuerCA       string
-	NotBefore      time.Time
-	NotAfter       time.Time
-	CertificatePEM string
-	PrivateKeyEnc  string // AES-GCM 密文
+	ID                   string
+	Domains              []string
+	PrimaryDomain        string
+	Provider             string // acme | aliyun | tencent | import
+	Status               CertificateStatus
+	IssuerCA             string
+	NotBefore            time.Time
+	NotAfter             time.Time
+	CertificatePEM       string
+	PrivateKeyEnc        string // AES-GCM 密文
 	AccountID            string // ProviderAccount.ID
 	Verification         VerificationType
-	DNSConfigEnc         string // DNS-01 凭据 JSON 的 AES-GCM 密文（自动续期复用，兼容旧数据）
-	DNSProviderAccountID string // DNS 验证账户 ID（可空，向后兼容旧 DNSConfigEnc）
-	DeployTargetIDs []string // 关联部署目标（签发/续期成功后自动部署）
-	NotifyEvents   []NotificationEvent // 通知事件勾选（空=全部事件可通知，向后兼容）
-	ContactName    string // 申请人快照（签发时固化，不关联 contact_persons）
-	ContactEmail   string
-	ContactPhone   string
-	DomainID       string // 域名台账项 ID（签发时按 primary domain 解析，可空）
-	DomainName     string // 签发时的域名副本（台账改名/删除后保留历史）
-	LastError      string
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	DNSConfigEnc         string              // DNS-01 凭据 JSON 的 AES-GCM 密文（自动续期复用，兼容旧数据）
+	DNSProviderAccountID string              // DNS 验证账户 ID（可空，向后兼容旧 DNSConfigEnc）
+	DeployTargetIDs      []string            // 关联部署目标（签发/续期成功后自动部署）
+	NotifyEvents         []NotificationEvent // 通知事件勾选（空=全部事件可通知，向后兼容）
+	ContactName          string              // 申请人快照（签发时固化，不关联 contact_persons）
+	ContactEmail         string
+	ContactPhone         string
+	// AutoRenew 是否参与调度器自动续期（默认 true）。关闭后仍会收到到期提醒，
+	// 但不会被自动续期——适用于用户自行掌控续期时机的场景。
+	AutoRenew  bool
+	DomainID   string // 域名台账项 ID（签发时按 primary domain 解析，可空）
+	DomainName string // 签发时的域名副本（台账改名/删除后保留历史）
+	LastError  string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 func (c *Certificate) UpdateStatus(now time.Time) {
@@ -73,8 +76,8 @@ func (c *Certificate) UpdateStatus(now time.Time) {
 type OrderType string
 
 const (
-	OrderIssue OrderType = "issue"
-	OrderRenew OrderType = "renew"
+	OrderIssue  OrderType = "issue"
+	OrderRenew  OrderType = "renew"
 	OrderRevoke OrderType = "revoke"
 )
 

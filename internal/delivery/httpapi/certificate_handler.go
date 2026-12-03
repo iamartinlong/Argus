@@ -34,6 +34,7 @@ type certResponse struct {
 	CreatedAt       string   `json:"created_at"`
 	UpdatedAt       string   `json:"updated_at"`
 	DaysToExpire    int64    `json:"days_to_expire"`
+	AutoRenew       bool     `json:"auto_renew"` // 是否参与调度器自动续期（关闭后仍收到期提醒）
 	// DNS-01 验证凭据来源（明细展示用；凭据本身永不返回）
 	DNSProviderAccountID   string `json:"dns_provider_account_id"`   // 绑定的 DNS 验证账户 ID（空=未用账户）
 	DNSProviderAccountName string `json:"dns_provider_account_name"` // 账户名称（账户已删则为空）
@@ -67,6 +68,7 @@ func toCertResponse(c *domain.Certificate) certResponse {
 		CreatedAt:       c.CreatedAt.Format(time.RFC3339),
 		UpdatedAt:       c.UpdatedAt.Format(time.RFC3339),
 		DaysToExpire:    days,
+		AutoRenew:       c.AutoRenew,
 		// DNS 凭据来源：账户 ID 直接来自证书；账户名/provider 需另查（见 enrichDNS）
 		DNSProviderAccountID: c.DNSProviderAccountID,
 		DNSManualConfig:      c.DNSProviderAccountID == "" && c.DNSConfigEnc != "",
@@ -224,6 +226,7 @@ func (h *CertificateHandler) Routes() chi.Router {
 		r.Post("/{id}/revoke", h.revoke)
 		r.Put("/{id}/targets", h.updateTargets)
 		r.Put("/{id}/notify-events", h.updateNotifyEvents)
+		r.Put("/{id}/auto-renew", h.updateAutoRenew)
 		r.Post("/{id}/deploy", h.deployCert)
 		r.Delete("/{id}", h.delete)
 	})
@@ -363,6 +366,23 @@ func (h *CertificateHandler) updateNotifyEvents(w http.ResponseWriter, r *http.R
 		return
 	}
 	cert, err := h.certs.UpdateNotifyEvents(r.Context(), chi.URLParam(r, "id"), notifyEventsFromStrings(req.NotifyEvents))
+	if err != nil {
+		writeError(w, r, mapError(err), err.Error())
+		return
+	}
+	writeOK(w, r, toCertResponseWithDNS(cert, h.dnsAccountsMap(r.Context())))
+}
+
+// updateAutoRenew 开关证书的自动续期（T16）。关闭后不再自动续期，但仍发到期提醒。
+func (h *CertificateHandler) updateAutoRenew(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := decodeOptionalJSON(r, &req); err != nil {
+		writeError(w, r, http.StatusBadRequest, err.Error())
+		return
+	}
+	cert, err := h.certs.SetAutoRenew(r.Context(), chi.URLParam(r, "id"), req.Enabled)
 	if err != nil {
 		writeError(w, r, mapError(err), err.Error())
 		return

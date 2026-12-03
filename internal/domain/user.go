@@ -78,6 +78,7 @@ const (
 	AuditCertDelete    AuditAction = "certificate.delete"
 	AuditCertKeyAccess AuditAction = "certificate.key.access"
 	AuditCertTargets   AuditAction = "certificate.targets.update"
+	AuditCertAutoRenew AuditAction = "certificate.auto_renew" // 自动续期开关
 	AuditCertNotify    AuditAction = "certificate.notify.update"
 
 	AuditAccountCreate AuditAction = "account.create"
