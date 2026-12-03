@@ -148,31 +148,56 @@ if ($friendlyName) {
 - 失败仅告警不中断部署（名称是展示属性，不影响导入与绑定）
 - 下载的 PFX 无法内嵌名称（go-pkcs12 不暴露 friendlyName），手工导入时
   可在 IIS 导入向导里填写
-### 2.12 证书明细显示 DNS 提供商 + v1.6.0（`7459f04` / `66e084b`）
-
-用户反馈：DNS-01 签发的证书在明细里看不到用的哪个 DNS 账户/服务商。
-
-排查发现**三层全缺**：详情页只展示 SAN/渠道/CA/验证方式/部署目标/有效期/通知事件；
-`certResponse`（`certificate_handler.go:18-36`）与前端的 `Certificate` 类型都没有
-任何 DNS 字段——但数据层其实有 `Certificate.DNSProviderAccountID` 与历史
-`DNSConfigEnc`。根因不只是漏映射：即便只返回 ID，前端也只能显示 UUID，必须由
-后端解析 `DnsProviderAccount{Name,Provider}`，而 handler 当时没有 DNS 账户服务依赖。
-
-实现：
-- `certResponse` 增 4 字段：`dns_provider_account_id` / `dns_provider_account_name` /
-  `dns_provider` / `dns_manual_config`（无账户但有历史 `DNSConfigEnc`）
-- `toCertResponse` 填零查询字段（ID + 手动标记）；`enrichDNS` /
-  `toCertResponseWithDNS` 用 id→账户 映射补名称与 provider
-- `CertificateHandler` 加 `dnsAccounts` 依赖与 `dnsAccountsMap`（每请求一次 `List`，
-  **避免逐证书 N+1**；查询失败返回 nil → 降级只显示 ID）
-- 前端在「验证方式」后加一行，仅 `dns01` 显示：有账户 `账户名（provider）`、
-  仅手动凭据「手动填写凭据」、账户已删显示截断 ID、都没有显示 `-`
-- **隐私**：只暴露名称与 provider，`CredentialsEnc` / `DNSConfigEnc` 永不返回
-
-验证：后端 6 例（含账户已删/映射为 nil 降级/凭据不外泄）、前端 3 例；
-Go 381 + 前端 90 全绿；CI 全绿；v1.6.0 已发布（6 平台 zip + SHA256SUMS）。
-
-> 发版时 GitHub 网络抖动两次（Connection reset / 连接超时），重试后成功。
+### 2.12 证书明细显示 DNS 提供商 + v1.6.0（`7459f04` / `66e084b`）
+
+
+
+用户反馈：DNS-01 签发的证书在明细里看不到用的哪个 DNS 账户/服务商。
+
+
+
+排查发现**三层全缺**：详情页只展示 SAN/渠道/CA/验证方式/部署目标/有效期/通知事件；
+
+`certResponse`（`certificate_handler.go:18-36`）与前端的 `Certificate` 类型都没有
+
+任何 DNS 字段——但数据层其实有 `Certificate.DNSProviderAccountID` 与历史
+
+`DNSConfigEnc`。根因不只是漏映射：即便只返回 ID，前端也只能显示 UUID，必须由
+
+后端解析 `DnsProviderAccount{Name,Provider}`，而 handler 当时没有 DNS 账户服务依赖。
+
+
+
+实现：
+
+- `certResponse` 增 4 字段：`dns_provider_account_id` / `dns_provider_account_name` /
+
+  `dns_provider` / `dns_manual_config`（无账户但有历史 `DNSConfigEnc`）
+
+- `toCertResponse` 填零查询字段（ID + 手动标记）；`enrichDNS` /
+
+  `toCertResponseWithDNS` 用 id→账户 映射补名称与 provider
+
+- `CertificateHandler` 加 `dnsAccounts` 依赖与 `dnsAccountsMap`（每请求一次 `List`，
+
+  **避免逐证书 N+1**；查询失败返回 nil → 降级只显示 ID）
+
+- 前端在「验证方式」后加一行，仅 `dns01` 显示：有账户 `账户名（provider）`、
+
+  仅手动凭据「手动填写凭据」、账户已删显示截断 ID、都没有显示 `-`
+
+- **隐私**：只暴露名称与 provider，`CredentialsEnc` / `DNSConfigEnc` 永不返回
+
+
+
+验证：后端 6 例（含账户已删/映射为 nil 降级/凭据不外泄）、前端 3 例；
+
+Go 381 + 前端 90 全绿；CI 全绿；v1.6.0 已发布（6 平台 zip + SHA256SUMS）。
+
+
+
+> 发版时 GitHub 网络抖动两次（Connection reset / 连接超时），重试后成功。
+
 ## 3. 待办（TODO）
 
 ### P1 — 近期
@@ -198,7 +223,8 @@ Go 381 + 前端 90 全绿；CI 全绿；v1.6.0 已发布（6 平台 zip + SHA256
 | T12 | **M2 的 resources / prompts** | 把证书清单/临期清单作为 MCP resources 直喂模型（省去反复调工具）；预置「巡检并出报告」类 prompts。OAuth 暂不建议做（API Token 已够用） |
 | T13 | ~~下次发版~~ | ✅ **已完成**：含 IIS 名称列修复与 DNS 提供商显示，因含新增功能按语义化版本发了 **v1.6.0**（`66e084b` + tag） |
 | T14 | **下载的 PFX 内嵌 friendlyName（待办，用户已提出）** | 场景：用户在旧版 Windows **手动下载 PFX 导入**（不走部署脚本），IIS「名称」列仍为空。部署脚本已自动设名（`a5579d9`），但下载路径没有。go-pkcs12 的 `Encoder.Encode` 不暴露 friendlyName（v0.7.4 也没有，仅 `TrustStoreEntry` 有），只能改 DER 注入属性 + 重算 MAC（可复用 `pkcs12fix` 的 ASN.1 镜像与 `computeMac`），约 150–200 行、**风险中高**（写坏会重现「密码不正确」）。备选低风险方案：`iis`/`tomcat` 格式的 zip 里附 `import.ps1`（导入 + 设名，约 30 行）。当前文档已给手动补救的单行 PowerShell。**结论：先不做，等有明确需求再选方案** |
-| T15 | ~~证书明细缺少「DNS 提供商」显示~~ | ✅ **已完成（`7459f04`，随 v1.6.0 发布，见 §2.12）**。实现要点：certResponse 增 4 字段、每请求一次账户映射（避免 N+1）、查询失败降级、只暴露名称与 provider 不暴露凭据。**原分析**： **现状**：详情页（`certificate-detail-page.tsx:305-369`）只展示 SAN/签发渠道/签发 CA/验证方式/部署目标/有效期/通知事件，没有 DNS 提供商；`certResponse`（`certificate_handler.go:18-36`）与前端的 `Certificate` 类型（`web/src/lib/types.ts`）都**完全没有** DNS 相关字段。**数据层其实有**：`domain.Certificate.DNSProviderAccountID`（新）与 `DNSConfigEnc`（历史手动凭据）。**缺口**：①`toCertResponse` 从未映射这两个字段；②即便映射 ID，前端也只能显示 UUID——要显示「阿里云/Cloudflare」需后端解析 `DnsProviderAccount{Name,Provider}`，而当前 `newCertificateHandler` 只注入了 certs/deploy/cryptor/audit，无 DNS 账户服务；③前端类型与页面均未定义。**建议修复（约 1–2h）**：`certResponse` 增 `dns_provider_account_id` / `dns_provider_account_name` / `dns_provider`（alidns/cloudflare/dnspod/godaddy）/ `dns_manual_config`（bool，无账户但有 `DNSConfigEnc`）；解析走 `CertificateService` 已持有的 `dnsAccounts` 存储（`SetDnsAccounts` 注入）或给 handler 注入 `DnsProviderAccountService`；前端在「验证方式」后加一行，有账户显示 `账户名（provider）`、仅手动凭据显示「手动填写凭据」、非 dns01 不显示。**边界**：导入证书/http01 无 DNS 账户；旧数据只有 `DNSConfigEnc`；账户被删后 ID 存在但查不到（显示 ID 或「已删除」）。**隐私**：只显示名称与 provider，绝不显示凭据。 | |
+| T15 | ~~证书明细缺少「DNS 提供商」显示~~ | ✅ **已完成（`7459f04`，随 v1.6.0 发布，见 §2.12）**。实现要点：certResponse 增 4 字段、每请求一次账户映射（避免 N+1）、查询失败降级、只暴露名称与 provider 不暴露凭据。**原分析**： **现状**：详情页（`certificate-detail-page.tsx:305-369`）只展示 SAN/签发渠道/签发 CA/验证方式/部署目标/有效期/通知事件，没有 DNS 提供商；`certResponse`（`certificate_handler.go:18-36`）与前端的 `Certificate` 类型（`web/src/lib/types.ts`）都**完全没有** DNS 相关字段。**数据层其实有**：`domain.Certificate.DNSProviderAccountID`（新）与 `DNSConfigEnc`（历史手动凭据）。**缺口**：①`toCertResponse` 从未映射这两个字段；②即便映射 ID，前端也只能显示 UUID——要显示「阿里云/Cloudflare」需后端解析 `DnsProviderAccount{Name,Provider}`，而当前 `newCertificateHandler` 只注入了 certs/deploy/cryptor/audit，无 DNS 账户服务；③前端类型与页面均未定义。**建议修复（约 1–2h）**：`certResponse` 增 `dns_provider_account_id` / `dns_provider_account_name` / `dns_provider`（alidns/cloudflare/dnspod/godaddy）/ `dns_manual_config`（bool，无账户但有 `DNSConfigEnc`）；解析走 `CertificateService` 已持有的 `dnsAccounts` 存储（`SetDnsAccounts` 注入）或给 handler 注入 `DnsProviderAccountService`；前端在「验证方式」后加一行，有账户显示 `账户名（provider）`、仅手动凭据显示「手动填写凭据」、非 dns01 不显示。**边界**：导入证书/http01 无 DNS 账户；旧数据只有 `DNSConfigEnc`；账户被删后 ID 存在但查不到（显示 ID 或「已删除」）。**隐私**：只显示名称与 provider，绝不显示凭据。 |
+ |
 
 ### P3 — 长期（路线图）
 
