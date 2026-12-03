@@ -154,7 +154,7 @@ if ($friendlyName) {
 
 | # | 事项 | 说明 | 负责方 |
 |---|---|---|---|
-| T1 | **WS2016 生产环境升级 v1.4.0 并启用 MCP HTTP** | 两步：①升级二进制（先 `argus backup`）；②`config.yaml` 加 `mcp.enabled: true` 并重启。**注意**：v1.4.0 的二进制不含 M2 的 `/mcp` 端点，需用 `f238da3` 之后的构建（或等下一个版本发布） | 用户侧操作 |
+| T1 | **生产环境升级 v1.5.1 并启用 MCP HTTP** | 两步：①升级二进制（先 `argus backup`）；②`config.yaml` 加 `mcp.enabled: true` 并重启。v1.5.1 已包含 `/mcp` 端点与 PFX legacy 修复（旧版 Windows 可正常导入） | 用户侧操作 |
 | T2 | **M2 规划与实施** | **HTTP 传输已完成并实测通过**（`f238da3` + 审计修复 `caff1f6`，见 §2.8–2.10）。剩余：**resources / prompts**（把证书清单作为上下文直喂模型、预置巡检提示模板）与 **OAuth 评估**（多用户各自登录授权，替代共享 token；当前 API Token 已够用）。DNS rebinding 已由 SDK 默认防护 + 标准库跨源防护解决，不再是阻塞项 | 待排期 |
 | T3 | ~~清理本地开发实例~~ | **已完成（2026-11-03）**：8443 服务已停、进程无残留、端口已释放、浏览器标签页已关；临时配置 `%TEMP%\opencode\argus-web\` 保留备用（启动脚本见 §5）。数据 `data/argus.db` 原样保留 | ✅ |
 
@@ -169,7 +169,7 @@ if ($friendlyName) {
 | T8 | CLI 子命令补全 | `deploy-target`/`agent`/`notification` 使用频率低，已下调可选 |
 | T9 | `internal/testutil` 拆分 | 拆为 `testcert`（纯 stdlib）+ `testlive`（重依赖），解除叶子包测试的 import cycle 陷阱；当前 certbundle 已内联绕过，属技术债清理 |
 | T10 | `internal/mcp` 三个文件 gofmt 对齐 | `server.go`/`ops_remote.go`/`tools.go` 的 const 块与 map 字面量对齐为 HEAD 既有问题，刻意未顺手格式化（避免无关 diff）；可作独立提交 |
-| T11 | **MCP/REST 的证书操作审计记 `system`** | `CertificateService.Issue/Revoke/...` 硬编码 `auditAction(ctx, nil, ...)`，两个通道都丢失用户归属。修复需把 actor 穿透 service 层（影响 REST），超出发版范围；MCP 有 per-user token 后问题更明显，建议优先做 |
+| T11 | ~~MCP/REST 的证书操作审计记 `system`~~ | **已完成（`3500d72`，随 v1.5.0 发布）**：改为上下文传递操作者（`domain.WithActor` + `application.resolveActor` + `authenticate` 注入），覆盖证书/账户/联系人/部署四类操作；显式 actor 仍优先，无人格触发源仍记 system；e2e 双通道验证 | ✅ |
 | T12 | **M2 的 resources / prompts** | 把证书清单/临期清单作为 MCP resources 直喂模型（省去反复调工具）；预置「巡检并出报告」类 prompts。OAuth 暂不建议做（API Token 已够用） |
 | T13 | **下次发版** | [未发布] 含 IIS 名称列修复，按语义化版本应发 **v1.5.2**（修复类） |
 | T14 | **下载的 PFX 内嵌 friendlyName（待办，用户已提出）** | 场景：用户在旧版 Windows **手动下载 PFX 导入**（不走部署脚本），IIS「名称」列仍为空。部署脚本已自动设名（`a5579d9`），但下载路径没有。go-pkcs12 的 `Encoder.Encode` 不暴露 friendlyName（v0.7.4 也没有，仅 `TrustStoreEntry` 有），只能改 DER 注入属性 + 重算 MAC（可复用 `pkcs12fix` 的 ASN.1 镜像与 `computeMac`），约 150–200 行、**风险中高**（写坏会重现「密码不正确」）。备选低风险方案：`iis`/`tomcat` 格式的 zip 里附 `import.ps1`（导入 + 设名，约 30 行）。当前文档已给手动补救的单行 PowerShell。**结论：先不做，等有明确需求再选方案** |
