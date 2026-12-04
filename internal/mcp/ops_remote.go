@@ -22,8 +22,8 @@ type RemoteConfig struct {
 // RemoteOps CertOps 的远程实现：经既有 REST API 代理。
 // 服务端强制 token 的 scope 与角色；本端不做额外信任假设。
 type RemoteOps struct {
-	cfg     RemoteConfig
-	http    *http.Client
+	cfg      RemoteConfig
+	http     *http.Client
 	longHTTP *http.Client
 }
 
@@ -127,25 +127,25 @@ func (d certDTO) toDomain() *domain.Certificate {
 		events = append(events, domain.NotificationEvent(e))
 	}
 	return &domain.Certificate{
-		ID:                  d.ID,
-		Domains:             d.Domains,
-		PrimaryDomain:       d.PrimaryDomain,
-		Provider:            d.Provider,
-		Status:              domain.CertificateStatus(d.Status),
-		IssuerCA:            d.IssuerCA,
-		NotBefore:           parseTime(d.NotBefore),
-		NotAfter:            parseTime(d.NotAfter),
-		Verification:        domain.VerificationType(d.Verification),
-		DeployTargetIDs:     d.DeployTargetIDs,
-		NotifyEvents:        events,
-		ContactName:         d.ContactName,
-		ContactEmail:        d.ContactEmail,
-		ContactPhone:        d.ContactPhone,
-		DomainID:            d.DomainID,
-		DomainName:          d.DomainName,
-		LastError:           d.LastError,
-		CreatedAt:           parseTime(d.CreatedAt),
-		UpdatedAt:           parseTime(d.UpdatedAt),
+		ID:              d.ID,
+		Domains:         d.Domains,
+		PrimaryDomain:   d.PrimaryDomain,
+		Provider:        d.Provider,
+		Status:          domain.CertificateStatus(d.Status),
+		IssuerCA:        d.IssuerCA,
+		NotBefore:       parseTime(d.NotBefore),
+		NotAfter:        parseTime(d.NotAfter),
+		Verification:    domain.VerificationType(d.Verification),
+		DeployTargetIDs: d.DeployTargetIDs,
+		NotifyEvents:    events,
+		ContactName:     d.ContactName,
+		ContactEmail:    d.ContactEmail,
+		ContactPhone:    d.ContactPhone,
+		DomainID:        d.DomainID,
+		DomainName:      d.DomainName,
+		LastError:       d.LastError,
+		CreatedAt:       parseTime(d.CreatedAt),
+		UpdatedAt:       parseTime(d.UpdatedAt),
 	}
 }
 
@@ -183,12 +183,12 @@ func (d targetDTO) toDomain() *domain.DeployTarget {
 }
 
 type agentDTO struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Status   string `json:"status"`
-	Enabled  bool   `json:"enabled"`
-	Version  string `json:"version"`
-	OS       string `json:"os"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Status    string `json:"status"`
+	Enabled   bool   `json:"enabled"`
+	Version   string `json:"version"`
+	OS        string `json:"os"`
 	CreatedAt string `json:"created_at"`
 }
 
@@ -223,7 +223,8 @@ func (d taskLogDTO) toDomain() *domain.TaskLog {
 }
 
 // remoteError 把 HTTP 状态/错误码映射为 domain 错误（与本地语义一致）。
-func remoteError(status int, code, msg string) error {	switch {
+func remoteError(status int, code, msg string) error {
+	switch {
 	case status == http.StatusNotFound:
 		return fmt.Errorf("%w: %s", domain.ErrNotFound, msg)
 	case status == http.StatusConflict:
