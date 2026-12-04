@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	version = "1.7.1"
+	version = "1.7.2"
 
 	// 全局远程模式参数
 	remoteServer string
