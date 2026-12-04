@@ -218,8 +218,8 @@ Go 381 + 前端 90 全绿；CI 全绿；v1.6.0 已发布（6 平台 zip + SHA256
 | T6 | MCP 工具覆盖面扩展 | 当前 12+1 未含：批量续期/部署、通知规则查询、证书导出。按需增量 |
 | T7 | Playwright E2E 冒烟 | 路线图 P3，M5 预留 |
 | T8 | CLI 子命令补全 | `deploy-target`/`agent`/`notification` 使用频率低，已下调可选 |
-| T9 | `internal/testutil` 拆分 | 拆为 `testcert`（纯 stdlib）+ `testlive`（重依赖），解除叶子包测试的 import cycle 陷阱；当前 certbundle 已内联绕过，属技术债清理 |
-| T10 | `internal/mcp` 三个文件 gofmt 对齐 | `server.go`/`ops_remote.go`/`tools.go` 的 const 块与 map 字面量对齐为 HEAD 既有问题，刻意未顺手格式化（避免无关 diff）；可作独立提交 |
+| T9 | ~~`internal/testutil` 拆分~~ | ✅ **已完成**：新增 `internal/testcert`（GenTestCert / GenEd25519Key / RandSuffix，只依赖 stdlib + x/crypto/ssh），testutil 只留 live_server/docker；certbundle 测试删除内联证书生成，改用它（此前因 cycle 无法复用）。`40edb77` |
+| T10 | ~~`internal/mcp` 三个文件 gofmt 对齐~~ | ✅ **已完成**（`ff1d9be`）：mcp 包现全部 gofmt-clean。**遗留**：仓库整体仍有 57 个文件存在 gofmt 漂移（多为旧版 Go 注释/对齐规则差异），未扩大范围；如需统一应单独提交并评估 diff |
 | T11 | ~~MCP/REST 的证书操作审计记 `system`~~ | **已完成（`3500d72`，随 v1.5.0 发布）**：改为上下文传递操作者（`domain.WithActor` + `application.resolveActor` + `authenticate` 注入），覆盖证书/账户/联系人/部署四类操作；显式 actor 仍优先，无人格触发源仍记 system；e2e 双通道验证 | ✅ |
 | T12 | **M2 的 resources / prompts** | 把证书清单/临期清单作为 MCP resources 直喂模型（省去反复调工具）；预置「巡检并出报告」类 prompts。OAuth 暂不建议做（API Token 已够用） |
 | T13 | ~~下次发版~~ | ✅ **已完成**：含 IIS 名称列修复与 DNS 提供商显示，因含新增功能按语义化版本发了 **v1.6.0**（`66e084b` + tag） |
