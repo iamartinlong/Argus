@@ -48,7 +48,7 @@ func deployIISOverSSHWithHostname(client *ssh.Client, hostLabel, pfxPath string,
 }
 
 // IISHookScriptV2 内置 IIS 部署脚本（占位符：{pfx_path} {pfx_password} {iis_bindings} {site_binding_section} {hostname}）
-// 流程：导入 PFX 到 LocalMachine\My → netsh 更新 HTTP.sys https 绑定（SNI 时用 hostnameport，单站点无主机名时回退 ipport）
+// 流程：导入 PFX 到 LocalMachine\My → 中间证书写入 LocalMachine\CA → netsh 更新 HTTP.sys https 绑定（SNI 时用 hostnameport，单站点无主机名时回退 ipport）
 //
 //	→ 可选 IIS 站点绑定更新（WebAdministration，site_name 非空时启用，含 HostHeader+SNI）→ 删除远端 PFX
 const IISHookScriptV2 = `$ErrorActionPreference = 'Stop'
@@ -56,6 +56,35 @@ $pfxPath = '{pfx_path}'
 $pfxPass = '{pfx_password}'
 $cert = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\LocalMachine\My -Password (ConvertTo-SecureString $pfxPass -AsPlainText -Force) -Exportable
 $thumb = $cert.Thumbprint
+# 把 PFX 内的中间证书写入「中间证书颁发机构」存储。
+# 部分 Windows 版本的 Import-PfxCertificate 只把中间证书放进「个人」存储，
+# HTTP.sys 无法据此构建链，IIS 就不会把中间证书发给客户端；手机等不追 AIA
+# 的终端会报 ERR_CERT_AUTHORITY_INVALID。
+try {
+    $pfxData = Get-PfxData -FilePath $pfxPath -Password (ConvertTo-SecureString $pfxPass -AsPlainText -Force)
+    $caStore = New-Object System.Security.Cryptography.X509Certificates.X509Store('CA', 'LocalMachine')
+    $caStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+    try {
+        foreach ($ca in @($pfxData.OtherCertificates)) {
+            if ($ca -and $ca.Subject -ne $ca.Issuer) { $caStore.Add($ca) }
+        }
+    } finally { $caStore.Close() }
+} catch {
+    Write-Warning "写入中间证书失败（证书链可能不完整）: $_"
+}
+# 自检：本机能否构建完整链。缺少根证书（如未更新的旧服务器）时链会构建失败，
+# 此时 HTTP.sys 可能只下发叶子证书——在部署记录里给出明确提示。
+try {
+    $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+    $chain.ChainPolicy.RevocationMode = 'NoCheck'
+    $leaf = Get-Item "Cert:\LocalMachine\My\$thumb"
+    if (-not $chain.Build($leaf)) {
+        $statuses = ($chain.ChainStatus | ForEach-Object { $_.Status }) -join ', '
+        Write-Warning "本机证书链构建失败（可能缺少根证书）: $statuses"
+    }
+} catch {
+    Write-Warning "证书链自检失败: $_"
+}
 # 设置友好名称：IIS「服务器证书」的「名称」列读的是 FriendlyName，不设置则为空
 $friendlyName = '{friendly_name}'
 if ($friendlyName) {
@@ -166,13 +195,42 @@ foreach ($port in @({iis_bindings})) {
 }`
 
 // IISHookScriptAgentV2 agent 场景内置 IIS 部署脚本（占位符：{pfx_path} {pfx_password} {iis_bindings} {site_binding_section} {hostname}）
-// 流程：导入 PFX 到 LocalMachine\My → netsh 更新 HTTP.sys https 绑定（SNI 用 hostnameport，否则 ipport） → 可选 appcmd 站点绑定（SNI） → 删除远端 PFX
+// 流程：导入 PFX 到 LocalMachine\My → 中间证书写入 LocalMachine\CA → netsh 更新 HTTP.sys https 绑定（SNI 用 hostnameport，否则 ipport） → 可选 appcmd 站点绑定（SNI） → 删除远端 PFX
 // 与 IISHookScriptV2 区别：站点绑定用 appcmd（免 WebAdministration），供 agent 通道自动生成。
 const IISHookScriptAgentV2 = `$ErrorActionPreference = 'Stop'
 $pfxPath = '{pfx_path}'
 $pfxPass = '{pfx_password}'
 $cert = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\LocalMachine\My -Password (ConvertTo-SecureString $pfxPass -AsPlainText -Force) -Exportable
 $thumb = $cert.Thumbprint
+# 把 PFX 内的中间证书写入「中间证书颁发机构」存储。
+# 部分 Windows 版本的 Import-PfxCertificate 只把中间证书放进「个人」存储，
+# HTTP.sys 无法据此构建链，IIS 就不会把中间证书发给客户端；手机等不追 AIA
+# 的终端会报 ERR_CERT_AUTHORITY_INVALID。
+try {
+    $pfxData = Get-PfxData -FilePath $pfxPath -Password (ConvertTo-SecureString $pfxPass -AsPlainText -Force)
+    $caStore = New-Object System.Security.Cryptography.X509Certificates.X509Store('CA', 'LocalMachine')
+    $caStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+    try {
+        foreach ($ca in @($pfxData.OtherCertificates)) {
+            if ($ca -and $ca.Subject -ne $ca.Issuer) { $caStore.Add($ca) }
+        }
+    } finally { $caStore.Close() }
+} catch {
+    Write-Warning "写入中间证书失败（证书链可能不完整）: $_"
+}
+# 自检：本机能否构建完整链。缺少根证书（如未更新的旧服务器）时链会构建失败，
+# 此时 HTTP.sys 可能只下发叶子证书——在部署记录里给出明确提示。
+try {
+    $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+    $chain.ChainPolicy.RevocationMode = 'NoCheck'
+    $leaf = Get-Item "Cert:\LocalMachine\My\$thumb"
+    if (-not $chain.Build($leaf)) {
+        $statuses = ($chain.ChainStatus | ForEach-Object { $_.Status }) -join ', '
+        Write-Warning "本机证书链构建失败（可能缺少根证书）: $statuses"
+    }
+} catch {
+    Write-Warning "证书链自检失败: $_"
+}
 # 设置友好名称：IIS「服务器证书」的「名称」列读的是 FriendlyName，不设置则为空
 $friendlyName = '{friendly_name}'
 if ($friendlyName) {

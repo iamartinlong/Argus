@@ -42,6 +42,12 @@ AIA（Authority Information Access）自动补齐，移动端不会，于是直�
 - **Apache**：`SSLCertificateFile` 指叶子证书，并配置 `SSLCertificateChainFile .../chain.crt`；
   Apache 2.4.8+ 也可直接把 `SSLCertificateFile` 指向 `fullchain.pem`
 - **IIS / Tomcat**：使用下载包里的 `cert.pfx`（已内嵌中间证书），不要只导入 `.crt`
+- **IIS 已用 Argus 部署仍报错（Let's Encrypt 等 ACME 证书）**：证书链本身是完整的，
+  但部分 Windows Server 的 `Import-PfxCertificate` 只把中间证书放进「个人」存储，
+  HTTP.sys 不会下发。`≥1.7.2` 的部署脚本会把中间证书写入「中间证书颁发机构」
+  （`LocalMachine\CA`）并自检；升级后**重新执行一次部署**即可。部署记录里若出现
+  「本机证书链构建失败（可能缺少根证书）」，说明服务器根证书太旧，请运行 Windows
+  Update 或手动安装对应根证书（如 Let's Encrypt 的 ISRG Root X1）
 - 旧版下载的 Apache 包可能只含叶子证书，请重新下载（新包含 `chain.crt` 与 `fullchain.pem`）
 
 确认服务器实际下发的链：

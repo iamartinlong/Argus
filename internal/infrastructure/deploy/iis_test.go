@@ -43,6 +43,36 @@ func TestSSHTomcatValidation(t *testing.T) {
 	}
 }
 
+// 两种 IIS 脚本都必须显式把 PFX 内的中间证书写入 LocalMachine\CA：
+// 旧版 Windows 的 Import-PfxCertificate 只放到「个人」存储，HTTP.sys 无法
+// 据此构建链，IIS 就不会把中间证书发给客户端（移动端报 CERT_AUTHORITY_INVALID）。
+func TestIISScriptsInstallIntermediateToCAStore(t *testing.T) {
+	scripts := map[string]string{
+		"ssh":   RenderIISScriptV2(`C:\certs\x.pfx`, "pw123", []int{443}, "Default Web Site"),
+		"agent": RenderIISAgentScriptV2(`C:\certs\x.pfx`, "pw123", []int{443}, "Default Web Site", "a.example.com", "a.example.com"),
+	}
+	checks := []string{
+		"Get-PfxData",
+		"X509Store('CA', 'LocalMachine')",
+		"OtherCertificates",
+		"$caStore.Add($ca)",
+		"OpenFlags]::ReadWrite",
+		"X509Chain",
+		"ChainStatus",
+	}
+	for name, script := range scripts {
+		for _, c := range checks {
+			if !strings.Contains(script, c) {
+				t.Errorf("%s script missing %q", name, c)
+			}
+		}
+		// 根证书不应写入 CA 存储
+		if !strings.Contains(script, "$ca.Subject -ne $ca.Issuer") {
+			t.Errorf("%s script 未过滤根证书", name)
+		}
+	}
+}
+
 func TestRenderIISScriptV2(t *testing.T) {
 	script := RenderIISScriptV2(`C:\certs\x.pfx`, "pw123", []int{443, 8443}, "Default Web Site")
 	checks := []string{

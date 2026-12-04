@@ -14,6 +14,7 @@ import (
 	"software.sslmate.com/src/go-pkcs12"
 
 	"github.com/iamartinlong/Argus/internal/domain"
+	"github.com/iamartinlong/Argus/internal/infrastructure/certchain"
 	"github.com/iamartinlong/Argus/internal/infrastructure/pkcs12fix"
 	"github.com/iamartinlong/Argus/internal/infrastructure/providers"
 )
@@ -462,6 +463,15 @@ func (s *CertificateService) Import(
 	if err := validNotifyEvents(notifyEvents); err != nil {
 		return nil, err
 	}
+	// 补全中间证书：云厂商 / 手工导入的证书可能只有叶子证书，
+	// IIS 与移动端不会像桌面浏览器那样通过 AIA 自动补链。
+	completed, changed, cerr := certchain.Complete(ctx, certPEM)
+	if changed {
+		certPEM = completed
+	}
+	if cerr != nil {
+		log.Printf("导入时补全证书链失败（使用现有 %d 张证书）: %v", strings.Count(certPEM, "BEGIN CERTIFICATE"), cerr)
+	}
 	nb, na, err := certValidity(certPEM)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", domain.ErrInvalidArgument, err)
@@ -696,6 +706,15 @@ func (s *CertificateService) applyIssued(ctx context.Context, cert *domain.Certi
 			return err
 		}
 		privEnc = enc
+	}
+	// 补全中间证书：ACME（Bundle）通常已带链；云厂商接口多数只返回叶子证书。
+	completed, changed, cerr := certchain.Complete(ctx, issued.CertificatePEM)
+	if changed {
+		issued.CertificatePEM = completed
+	}
+	if cerr != nil {
+		log.Printf("签发后补全证书链失败（cert=%s，使用现有 %d 张证书）: %v",
+			cert.ID, strings.Count(issued.CertificatePEM, "BEGIN CERTIFICATE"), cerr)
 	}
 	cert.CertificatePEM = issued.CertificatePEM
 	cert.PrivateKeyEnc = privEnc
