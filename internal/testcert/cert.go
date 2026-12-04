@@ -1,6 +1,10 @@
-// Package testutil 提供集成测试共享的可导入测试辅助工具。
-// 该包仅用于测试，不包含任何生产代码。
-package testutil
+// Package testcert 提供**不依赖任何生产代码**的测试证书/密钥生成工具。
+//
+// 与 testutil 拆开的原因：testutil 的 live_server.go 会拖入整个
+// delivery/httpapi 依赖树，导致叶子包（如 internal/infrastructure/certbundle）
+// 的测试无法复用这里的证书生成函数（import cycle）。本包只依赖标准库
+// 与 golang.org/x/crypto/ssh，任何包都可以安全导入。
+package testcert
 
 import (
 	"crypto/ecdsa"

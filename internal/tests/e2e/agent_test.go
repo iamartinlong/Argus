@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/iamartinlong/Argus/internal/domain"
+	"github.com/iamartinlong/Argus/internal/testcert"
 	"github.com/iamartinlong/Argus/internal/testutil"
 )
 
@@ -106,7 +107,7 @@ func buildAgent(t *testing.T) string {
 // runAgentContainer 启动跑 argus-agent 的容器（agent 写文件到共享卷 mountPath）。
 func runAgentContainer(t *testing.T, agentBin, agentJSON, volume, mountPath string) string {
 	t.Helper()
-	name := "argus-agent-e2e-" + testutil.RandSuffix()
+	name := "argus-agent-e2e-" + testcert.RandSuffix()
 	testutil.RunDocker(t, "run", "-d", "--name", name,
 		"--add-host", "host.docker.internal:host-gateway",
 		"-v", agentBin+":/usr/local/bin/argus-agent:ro",
@@ -161,7 +162,7 @@ func setupCommon(t *testing.T, s *testutil.LiveTestServer, targetName string, co
 		"name": targetName, "type": "agent", "config": cfg,
 	}, &target)
 
-	certPEM, keyPEM, err := testutil.GenTestCert(certCN)
+	certPEM, keyPEM, err := testcert.GenTestCert(certCN)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +186,7 @@ func TestAgentDeployGenericContainer(t *testing.T) {
 	}
 	s := testutil.NewLiveTestServer(t)
 	agentBin := buildAgent(t)
-	volume := "argus-e2e-gen-" + testutil.RandSuffix()
+	volume := "argus-e2e-gen-" + testcert.RandSuffix()
 	testutil.RunDocker(t, "volume", "create", volume)
 	t.Cleanup(func() { testutil.RunDocker(t, "volume", "rm", "-f", volume) })
 
@@ -235,14 +236,14 @@ func TestAgentDeployNginxContainer(t *testing.T) {
 	}
 	s := testutil.NewLiveTestServer(t)
 	agentBin := buildAgent(t)
-	volume := "argus-e2e-nginx-" + testutil.RandSuffix()
+	volume := "argus-e2e-nginx-" + testcert.RandSuffix()
 	testutil.RunDocker(t, "volume", "create", volume)
 	t.Cleanup(func() { testutil.RunDocker(t, "volume", "rm", "-f", volume) })
 
 	token, agentToken, certID := setupCommon(t, s, "e2e-nginx", map[string]any{
-		"cert_path": "/etc/nginx/certs/cert.pem",
-		"key_path":  "/etc/nginx/certs/key.pem",
-		"hook":      "nginx -s reload",
+		"cert_path":  "/etc/nginx/certs/cert.pem",
+		"key_path":   "/etc/nginx/certs/key.pem",
+		"hook":       "nginx -s reload",
 		"is_windows": false,
 	}, "nginx.example.com")
 
@@ -254,7 +255,7 @@ func TestAgentDeployNginxContainer(t *testing.T) {
 	}
 
 	// nginx:alpine 容器：先启动 nginx，再运行 agent（agent 写文件 + reload）
-	name := "argus-agent-e2e-nginx-" + testutil.RandSuffix()
+	name := "argus-agent-e2e-nginx-" + testcert.RandSuffix()
 	testutil.RunDocker(t, "run", "-d", "--name", name,
 		"--add-host", "host.docker.internal:host-gateway",
 		"-v", agentBin+":/usr/local/bin/argus-agent:ro",

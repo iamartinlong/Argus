@@ -4,18 +4,15 @@ import (
 	"archive/zip"
 	"bytes"
 	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
 	"crypto/x509"
-	"crypto/x509/pkix"
 	"encoding/pem"
 	"io"
-	"math/big"
 	"strings"
 	"testing"
-	"time"
 
 	pkcs12 "software.sslmate.com/src/go-pkcs12"
+
+	"github.com/iamartinlong/Argus/internal/testcert"
 )
 
 // readZip 解压并返回 文件名 → 内容
@@ -41,33 +38,16 @@ func readZip(t *testing.T, data []byte) map[string][]byte {
 	return out
 }
 
-// testPair 生成自签证书与私钥 PEM（ECDSA P256）。
-// 内联而非复用 testutil.GenTestCert：testutil 的 live_server.go 拖入 httpapi，
-// 会与 certbundle 形成 import cycle（testutil 需按依赖拆分后才能在此复用）。
+// testPair 生成自签证书与私钥 PEM。
+// 用 testcert（纯 stdlib 依赖）而非 testutil——后者会拖入 httpapi 造成 import cycle，
+// 这正是 T9 拆分 testutil 的原因。
 func testPair(t *testing.T) (certPEM, keyPEM string) {
 	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	c, k, err := testcert.GenTestCert("bundle.example.com")
 	if err != nil {
-		t.Fatalf("gen key: %v", err)
+		t.Fatalf("GenTestCert: %v", err)
 	}
-	tmpl := &x509.Certificate{
-		SerialNumber: big.NewInt(time.Now().UnixNano()),
-		Subject:      pkix.Name{CommonName: "bundle.example.com"},
-		DNSNames:     []string{"bundle.example.com"},
-		NotBefore:    time.Now().Add(-time.Hour),
-		NotAfter:     time.Now().Add(365 * 24 * time.Hour),
-		KeyUsage:     x509.KeyUsageDigitalSignature,
-	}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
-	if err != nil {
-		t.Fatalf("create cert: %v", err)
-	}
-	keyDER, err := x509.MarshalECPrivateKey(key)
-	if err != nil {
-		t.Fatalf("marshal key: %v", err)
-	}
-	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})),
-		string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}))
+	return c, k
 }
 
 // ecKeyDER 取 EC 私钥 PEM 的 DER（与 x509.MarshalECPrivateKey 输出可比）

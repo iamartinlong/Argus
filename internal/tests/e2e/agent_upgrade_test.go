@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/iamartinlong/Argus/internal/domain"
+	"github.com/iamartinlong/Argus/internal/testcert"
 	"github.com/iamartinlong/Argus/internal/testutil"
 )
 
@@ -32,7 +33,7 @@ func TestAgentUpgradeE2E(t *testing.T) {
 	doRequest(t, "POST", s.BaseURL+"/api/v1/agents", adminToken, map[string]any{"name": "upgrade-e2e"}, &ag)
 
 	// 上传二进制 v2
-	originalContent := []byte("fake-agent-binary-v2-content-" + testutil.RandSuffix())
+	originalContent := []byte("fake-agent-binary-v2-content-" + testcert.RandSuffix())
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	_ = mw.WriteField("version", "2.0.0")
