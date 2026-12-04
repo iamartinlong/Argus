@@ -208,7 +208,7 @@ export function CertificateDetailPage() {
 
   const downloadFormats = [
     { format: "nginx", label: "Nginx", files: "pem/key", desc: "fullchain.pem + privkey.pem", enabled: true },
-    { format: "apache", label: "Apache", files: "crt/key", desc: "cert.crt + privkey.key", enabled: true },
+    { format: "apache", label: "Apache", files: "crt/key", desc: "cert.crt + chain.crt + fullchain.pem + privkey.key", enabled: true },
     { format: "iis", label: "IIS", files: "pfx", desc: "cert.pfx + password.txt（随机密码）", enabled: true },
     { format: "tomcat", label: "Tomcat", files: "pfx", desc: "cert.pfx + password.txt（随机密码）", enabled: true },
     { format: "other", label: "其他", files: "pem/key", desc: "cert.pem + privkey.pem", enabled: true },
@@ -408,6 +408,20 @@ export function CertificateDetailPage() {
               {cert.not_after ? new Date(cert.not_after).toLocaleString() : "-"}
             </p>
           </div>
+          {/* 证书链不完整提示：移动端浏览器不追 AIA，缺中间证书会报 CERT_AUTHORITY_INVALID */}
+          {cert.chain_count === 1 && (
+            <div className="space-y-1 md:col-span-2">
+              <Alert>
+                <TriangleAlert className="size-4" />
+                <AlertTitle>证书链仅含 1 张证书</AlertTitle>
+                <AlertDescription>
+                  部署到手机等移动端时可能报「证书颁发机构无效（ERR_CERT_AUTHORITY_INVALID）」。请确认服务器使用的是
+                  <code className="mx-1 font-mono">fullchain</code>（叶子 + 中间证书）；下载时可选用 nginx 格式的
+                  <code className="mx-1 font-mono">fullchain.pem</code>。
+                </AlertDescription>
+              </Alert>
+            </div>
+          )}
           <div className="space-y-1">
             <p className="text-muted-foreground">通知事件</p>
             <div className="flex gap-1 flex-wrap items-center">

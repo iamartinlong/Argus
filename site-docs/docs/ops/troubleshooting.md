@@ -31,6 +31,28 @@
 - **云厂商"域名验证未完成"**：域名托管在对应云 DNS 且授权？或按提示手动添加 TXT
 - 详情页「最近错误」与任务时间线查看具体失败原因
 
+## 手机提示「证书颁发机构无效」（ERR_CERT_AUTHORITY_INVALID）
+
+这是**证书链不完整**：服务器只下发了叶子证书，没有下发中间证书。桌面浏览器常能通过
+AIA（Authority Information Access）自动补齐，移动端不会，于是直接报错。
+
+- 详情页若提示「证书链仅含 1 张证书」，说明库里只有叶子证书（导入时未带中间证书，
+  或签发渠道未返回链）。导入 PEM 时请使用包含中间证书的 `fullchain`/`bundle` 文件
+- **Nginx**：`ssl_certificate` 指向 `fullchain.pem`（叶子 + 中间），不要用只含叶子的 `cert.pem`
+- **Apache**：`SSLCertificateFile` 指叶子证书，并配置 `SSLCertificateChainFile .../chain.crt`；
+  Apache 2.4.8+ 也可直接把 `SSLCertificateFile` 指向 `fullchain.pem`
+- **IIS / Tomcat**：使用下载包里的 `cert.pfx`（已内嵌中间证书），不要只导入 `.crt`
+- 旧版下载的 Apache 包可能只含叶子证书，请重新下载（新包含 `chain.crt` 与 `fullchain.pem`）
+
+确认服务器实际下发的链：
+
+```bash
+openssl s_client -connect example.com:443 -servername example.com </dev/null 2>/dev/null \
+  | openssl crl2pkcs7 -nocrl -certfile /dev/stdin | openssl pkcs7 -print_certs -noout
+```
+
+输出应包含 2 个及以上证书（叶子 + 中间）。
+
 ## 自动续期未触发
 
 - 调度器是否启用（`scheduler.enabled`）

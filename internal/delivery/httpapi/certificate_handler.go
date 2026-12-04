@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/base64"
+	"encoding/pem"
 	"net/http"
 	"time"
 
@@ -40,6 +41,8 @@ type certResponse struct {
 	DNSProviderAccountName string `json:"dns_provider_account_name"` // 账户名称（账户已删则为空）
 	DNSProvider            string `json:"dns_provider"`              // alidns/cloudflare/dnspod/godaddy
 	DNSManualConfig        bool   `json:"dns_manual_config"`         // true=未绑账户但签发时手动填了凭据
+	// ChainCount 证书链中的证书数量（1 = 只有叶子证书，通常缺少中间证书）
+	ChainCount int `json:"chain_count"`
 }
 
 func toCertResponse(c *domain.Certificate) certResponse {
@@ -72,6 +75,7 @@ func toCertResponse(c *domain.Certificate) certResponse {
 		// DNS 凭据来源：账户 ID 直接来自证书；账户名/provider 需另查（见 enrichDNS）
 		DNSProviderAccountID: c.DNSProviderAccountID,
 		DNSManualConfig:      c.DNSProviderAccountID == "" && c.DNSConfigEnc != "",
+		ChainCount:           countPEMCerts(c.CertificatePEM),
 	}
 }
 
@@ -698,4 +702,22 @@ func normalize(d []string) []string {
 		}
 	}
 	return out
+}
+
+// countPEMCerts 统计 PEM 中 CERTIFICATE 块的数量。
+// 1 表示只有叶子证书（部署到移动端通常需要中间证书）。
+func countPEMCerts(certPEM string) int {
+	n := 0
+	rest := []byte(certPEM)
+	for len(rest) > 0 {
+		var block *pem.Block
+		block, rest = pem.Decode(rest)
+		if block == nil {
+			break
+		}
+		if block.Type == "CERTIFICATE" {
+			n++
+		}
+	}
+	return n
 }

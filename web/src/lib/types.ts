@@ -24,6 +24,8 @@ export interface Certificate {
   dns_manual_config: boolean
   /** 是否参与调度器自动续期（关闭后仍收到期提醒） */
   auto_renew: boolean
+  /** 证书链中的证书数量（1 = 只有叶子证书，通常缺少中间证书） */
+  chain_count: number
 }
 
 export interface Order {

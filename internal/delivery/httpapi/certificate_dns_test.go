@@ -3,6 +3,8 @@ package httpapi
 import (
 	"testing"
 
+	"github.com/iamartinlong/Argus/internal/testcert"
+
 	"github.com/iamartinlong/Argus/internal/domain"
 )
 
@@ -89,4 +91,35 @@ func TestToCertResponseNoDNS(t *testing.T) {
 	if r.DNSProviderAccountID != "" || r.DNSManualConfig {
 		t.Fatalf("http01 不应有 DNS 字段: %+v", r)
 	}
+}
+
+// 证书链计数：1 = 只有叶子（移动端可能需要中间证书）
+func TestCountPEMCerts(t *testing.T) {
+	certPEM, _ := genPEMForCount(t)
+	if got := countPEMCerts(certPEM); got != 1 {
+		t.Fatalf("单证书应计 1，got %d", got)
+	}
+	if got := countPEMCerts(certPEM + certPEM); got != 2 {
+		t.Fatalf("两张应计 2，got %d", got)
+	}
+	if got := countPEMCerts(""); got != 0 {
+		t.Fatalf("空串应计 0，got %d", got)
+	}
+	if got := countPEMCerts("not a pem"); got != 0 {
+		t.Fatalf("非 PEM 应计 0，got %d", got)
+	}
+	// 无关块不计入
+	if got := countPEMCerts("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"); got != 0 {
+		t.Fatalf("私钥块不应计入，got %d", got)
+	}
+}
+
+// genPEMForCount 生成一张自签证书 PEM（仅用于计数测试）
+func genPEMForCount(t *testing.T) (string, string) {
+	t.Helper()
+	c, k, err := testcert.GenTestCert("count.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c, k
 }

@@ -128,7 +128,7 @@ func TestBuildFormatZipPEMFormats(t *testing.T) {
 	cases := map[string]map[string]string{
 		"nginx":  {"fullchain.pem": certPEM, "privkey.pem": keyPEM},
 		"other":  {"cert.pem": certPEM, "privkey.pem": keyPEM},
-		"apache": {"cert.crt": "", "privkey.key": keyPEM},
+		"apache": {"cert.crt": "", "privkey.key": keyPEM, "fullchain.pem": certPEM},
 	}
 	for format, want := range cases {
 		data, name, err := BuildFormatZip(certPEM, keyPEM, format)
@@ -201,6 +201,61 @@ func TestBuildFormatZipPFXFormats(t *testing.T) {
 			t.Errorf("%s: PFX 内私钥与输入不一致", format)
 		}
 	}
+}
+
+// Apache 下载包必须带中间证书：只给叶子证书时桌面可能靠 AIA 补链，
+// 移动端不会——表现为 NET::ERR_CERT_AUTHORITY_INVALID。
+func TestBuildFormatZipApacheKeepsChain(t *testing.T) {
+	leafPEM, keyPEM := testPair(t)
+	caPEM, _ := testPair(t) // 另一张自签证书，充当中间证书
+	chain := leafPEM + caPEM
+
+	data, _, err := BuildFormatZip(chain, keyPEM, "apache")
+	if err != nil {
+		t.Fatalf("apache: %v", err)
+	}
+	files := readZip(t, data)
+	for _, want := range []string{"cert.crt", "privkey.key", "chain.crt", "fullchain.pem"} {
+		if _, ok := files[want]; !ok {
+			t.Errorf("apache 包缺少 %s（got %v）", want, keysOfZip(files))
+		}
+	}
+	// cert.crt 只含叶子（1 个 CERTIFICATE 块）
+	if n := strings.Count(string(files["cert.crt"]), "BEGIN CERTIFICATE"); n != 1 {
+		t.Errorf("cert.crt 应只含叶子证书，got %d 块", n)
+	}
+	// chain.crt 只含中间证书
+	if n := strings.Count(string(files["chain.crt"]), "BEGIN CERTIFICATE"); n != 1 {
+		t.Errorf("chain.crt 应含 1 个中间证书，got %d 块", n)
+	}
+	// fullchain.pem 含叶子 + 中间
+	if n := strings.Count(string(files["fullchain.pem"]), "BEGIN CERTIFICATE"); n != 2 {
+		t.Errorf("fullchain.pem 应含 2 个证书，got %d 块", n)
+	}
+}
+
+// 自签（无中间证书）时不应产生空的 chain.crt
+func TestBuildFormatZipApacheNoChainOmitsChainFile(t *testing.T) {
+	certPEM, keyPEM := testPair(t)
+	data, _, err := BuildFormatZip(certPEM, keyPEM, "apache")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := readZip(t, data)
+	if _, ok := files["chain.crt"]; ok {
+		t.Error("无中间证书时不应生成 chain.crt")
+	}
+	if _, ok := files["fullchain.pem"]; !ok {
+		t.Error("应始终提供 fullchain.pem")
+	}
+}
+
+func keysOfZip(m map[string][]byte) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
 }
 
 // 不支持的格式必须报错且不返回数据

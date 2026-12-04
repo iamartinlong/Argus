@@ -69,14 +69,22 @@ func BuildFormatZip(certPEM, privKeyPEM, format string) ([]byte, string, error) 
 			{Name: "privkey.pem", Data: []byte(privKeyPEM)},
 		}
 	case "apache":
-		leaf, _, err := deploy.SplitChain(certPEM)
+		leaf, chain, err := deploy.SplitChain(certPEM)
 		if err != nil {
 			return nil, "", fmt.Errorf("证书解析失败: %w", err)
 		}
+		// 必须同时提供中间证书：只给叶子证书时，桌面浏览器可能靠 AIA 自动补链，
+		// 移动端不会——表现为 NET::ERR_CERT_AUTHORITY_INVALID。
 		files = []File{
-			{Name: "cert.crt", Data: []byte(leaf)},
+			{Name: "cert.crt", Data: []byte(leaf)}, // 叶子证书（SSLCertificateFile）
 			{Name: "privkey.key", Data: []byte(privKeyPEM)},
 		}
+		if chain != "" {
+			// Apache 2.2/2.4 经典配置：SSLCertificateChainFile chain.crt
+			files = append(files, File{Name: "chain.crt", Data: []byte(chain)})
+		}
+		// Apache 2.4.8+ 可直接把整链放进 SSLCertificateFile
+		files = append(files, File{Name: "fullchain.pem", Data: []byte(certPEM)})
 	case "iis", "tomcat":
 		password, err := RandomPassword(16)
 		if err != nil {

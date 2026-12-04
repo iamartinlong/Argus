@@ -5,6 +5,17 @@
 
 > 1.0.x 为公开仓库建立前发布的版本，此处保留变更摘要；提交历史未随公开仓库迁移。
 
+## [未发布]
+
+### 修复
+
+- **Apache 下载包丢失中间证书**：`cert.crt` 只含叶子证书，部署后手机等移动端报
+  `NET::ERR_CERT_AUTHORITY_INVALID`（桌面浏览器可能靠 AIA 自动补链，移动端不会）。
+  现在 Apache 包同时提供 `chain.crt`（中间证书，配 `SSLCertificateChainFile`）与
+  `fullchain.pem`（叶子 + 中间，Apache 2.4.8+ 可直接作为 `SSLCertificateFile`）
+- **证书链可见性**：`GET /api/v1/certificates/{id}` 新增 `chain_count`（PEM 中证书块数量），
+  详情页在 `chain_count=1` 时提示「证书链仅含 1 张证书」，便于提前发现缺链
+
 ## [1.7.0] - 2026-12-04
 
 ### 新增

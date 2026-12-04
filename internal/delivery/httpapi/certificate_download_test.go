@@ -131,14 +131,18 @@ func TestDownloadApacheZip(t *testing.T) {
 
 	rec := downloadFormat(t, s, certID, "apache", token)
 	files := readZip(t, rec)
-	if len(files) != 2 {
-		t.Fatalf("expected 2 files, got %d", len(files))
+	// apache 包必须带 fullchain（导入的是自签证书，无中间证书故无 chain.crt）
+	if len(files) != 3 {
+		t.Fatalf("expected 3 files (cert.crt/privkey.key/fullchain.pem), got %d: %v", len(files), files)
 	}
 	if _, ok := files["cert.crt"]; !ok {
 		t.Fatal("missing cert.crt")
 	}
 	if _, ok := files["privkey.key"]; !ok {
 		t.Fatal("missing privkey.key")
+	}
+	if _, ok := files["fullchain.pem"]; !ok {
+		t.Fatal("missing fullchain.pem（移动端需要完整链）")
 	}
 	if strings.Count(string(files["cert.crt"]), "BEGIN CERTIFICATE") != 1 {
 		t.Fatal("cert.crt must contain exactly the leaf certificate")

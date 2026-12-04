@@ -46,6 +46,7 @@ const certFactory = (overrides: Partial<Certificate> = {}): Certificate => ({
   dns_provider: "",
   dns_manual_config: false,
   auto_renew: true,
+  chain_count: 2,
   ...overrides,
 })
 
@@ -310,5 +311,31 @@ describe("CertificateDetailPage 操作按钮守卫", () => {
         notify_events: ["renew_success", "deploy_failed"],
       }),
     )
+  })
+})
+describe("CertificateDetailPage 证书链提示（移动端兼容）", () => {
+  beforeEach(() => {
+    apiMock.get.mockReset()
+    apiMock.post.mockReset()
+    apiMock.put.mockReset()
+    apiMock.post.mockResolvedValue({ data: { code: 0 } })
+    apiMock.put.mockResolvedValue({ data: { code: 0 } })
+  })
+
+  it("chain_count=1 时提示证书链不完整", async () => {
+    mockCert(certFactory({ chain_count: 1 }))
+    renderPage()
+    await waitLoaded()
+
+    expect(screen.getByText("证书链仅含 1 张证书")).toBeInTheDocument()
+    expect(screen.getByText(/ERR_CERT_AUTHORITY_INVALID/)).toBeInTheDocument()
+  })
+
+  it("chain_count>=2 时不提示", async () => {
+    mockCert(certFactory({ chain_count: 2 }))
+    renderPage()
+    await waitLoaded()
+
+    expect(screen.queryByText("证书链仅含 1 张证书")).not.toBeInTheDocument()
   })
 })
