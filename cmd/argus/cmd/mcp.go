@@ -61,6 +61,7 @@ Cline、Zed、Claude Desktop 等 AI Agent 调用 Argus 的证书管理能力。
 			Accounts: b.accountSvc,
 			DnsAccts: b.dnsAccountSvc,
 			Agents:   b.agentSvc,
+			Domains:  b.domainSvc,
 			TaskLogs: b.taskLogs,
 			Cryptor:  b.cryptor,
 		})

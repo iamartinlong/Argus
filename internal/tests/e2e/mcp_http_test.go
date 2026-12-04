@@ -132,6 +132,20 @@ mcp:
 		}
 	}
 
+	// ---------- 2b. 资源与提示模板（M2 传输下同样可用） ----------
+	resp = mcpCall(t, base+"/mcp", token, 21, "resources/list", nil)
+	if n := len(nestedArray(t, resp, "result.resources")); n < 3 {
+		t.Fatalf("应至少注册 3 个资源，got %d: %s", n, mustJSON(t, resp))
+	}
+	resp = mcpCall(t, base+"/mcp", token, 22, "prompts/list", nil)
+	if n := len(nestedArray(t, resp, "result.prompts")); n < 2 {
+		t.Fatalf("应至少注册 2 个提示模板，got %d: %s", n, mustJSON(t, resp))
+	}
+	resp = mcpCall(t, base+"/mcp", token, 23, "resources/read", map[string]any{"uri": "argus://certificates"})
+	if n := len(nestedArray(t, resp, "result.contents")); n == 0 {
+		t.Fatalf("读取 argus://certificates 应返回内容: %s", mustJSON(t, resp))
+	}
+
 	// ---------- 3. tools/call 实调 ----------
 	resp = mcpCall(t, base+"/mcp", token, 3, "tools/call", map[string]any{
 		"name": "list_certificates", "arguments": map[string]any{},

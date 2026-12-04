@@ -37,6 +37,8 @@ type CertOps interface {
 	ListAccounts(ctx context.Context, typ string) ([]AccountBrief, error)
 	ListAgents(ctx context.Context) ([]*domain.Agent, error)
 	TaskLogs(ctx context.Context, limit int) ([]*domain.TaskLog, error)
+	// ListDomains 域名台账（含实时覆盖状态），供 resources/prompts 使用。
+	ListDomains(ctx context.Context) ([]DomainBrief, error)
 	DownloadCertificate(ctx context.Context, id, format string) ([]byte, string, error) // data, filename
 }
 
@@ -70,6 +72,15 @@ type AccountBrief struct {
 	Name     string
 	Provider string
 	Status   string
+}
+
+// DomainBrief 域名台账行摘要（对应域名管理的富化行）
+type DomainBrief struct {
+	Name           string // 域名
+	ExpectedStatus string // must_have_cert | monitor_only
+	Coverage       string // missing | expiring | expired | covered | monitor
+	DaysToExpire   *int   // 当前证书剩余天数（无证书为 nil）
+	CertCount      int    // 关联证书数
 }
 
 // Config MCP Server 配置
@@ -111,6 +122,8 @@ func NewServer(ops CertOps, version string, cfg Config) *Server {
 	})
 	s := &Server{sdk: sdk, ops: ops, cfg: cfg}
 	s.registerTools()
+	s.registerResources()
+	s.registerPrompts()
 	return s
 }
 

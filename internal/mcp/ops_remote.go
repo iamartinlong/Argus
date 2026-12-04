@@ -425,6 +425,31 @@ func (o *RemoteOps) TaskLogs(ctx context.Context, limit int) ([]*domain.TaskLog,
 	return out, nil
 }
 
+// ListDomains 域名台账（REST /domains 返回富化行，直接映射）
+func (o *RemoteOps) ListDomains(ctx context.Context) ([]DomainBrief, error) {
+	var items []struct {
+		Name           string `json:"name"`
+		ExpectedStatus string `json:"expected_status"`
+		Coverage       string `json:"coverage"`
+		DaysToExpire   *int   `json:"days_to_expire"`
+		CertCount      int    `json:"cert_count"`
+	}
+	if err := o.do(http.MethodGet, "/api/v1/domains", nil, &items); err != nil {
+		return nil, err
+	}
+	out := make([]DomainBrief, 0, len(items))
+	for _, it := range items {
+		out = append(out, DomainBrief{
+			Name:           it.Name,
+			ExpectedStatus: it.ExpectedStatus,
+			Coverage:       it.Coverage,
+			DaysToExpire:   it.DaysToExpire,
+			CertCount:      it.CertCount,
+		})
+	}
+	return out, nil
+}
+
 // DownloadCertificate 远程模式不提供私钥下载：远程无法确认服务端
 // mcp.allow_key_download 开关状态，按最小暴露原则不注册该工具（见实施计划 §4.5）。
 func (o *RemoteOps) DownloadCertificate(ctx context.Context, id, format string) ([]byte, string, error) {

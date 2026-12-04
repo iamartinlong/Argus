@@ -41,6 +41,7 @@ func (stubOps) ListAccounts(context.Context, string) ([]AccountBrief, error) {
 	return nil, nil
 }
 func (stubOps) ListAgents(context.Context) ([]*domain.Agent, error) { return nil, nil }
+func (stubOps) ListDomains(context.Context) ([]DomainBrief, error)  { return nil, nil }
 func (stubOps) TaskLogs(context.Context, int) ([]*domain.TaskLog, error) {
 	return nil, nil
 }

@@ -210,6 +210,30 @@ Codex 及其他支持 Streamable HTTP 的客户端同理：填 URL + 请求头 `
 
 工具入参均带 JSON Schema 校验，**未知字段会被拒绝**。
 
+## 资源与提示（Resources / Prompts）
+
+除了工具，Argus 还暴露**只读资源**与**预置提示**，让 Agent 少调几次工具、直接拿到上下文。
+
+### 资源（Markdown，需要 `certificates:read`）
+
+| URI | 内容 |
+|---|---|
+| `argus://certificates` | 全部证书清单（域名/状态/渠道/到期日/剩余天数/自动续期），按剩余天数升序 |
+| `argus://certificates/expiring` | 30 天内到期（含已过期）的证书 |
+| `argus://domains` | 域名台账覆盖状态（缺证书 / 已过期 / 临期 / 已覆盖 / 仅关注） |
+| `argus://certificates/{id}` | 按 ID 读取单张证书详情 |
+
+> 资源内容只含元数据，**不含 PEM 与私钥**；scope 不足时资源根本不会出现在列表里。
+
+### 提示
+
+| 名称 | 作用 |
+|---|---|
+| `cert_health_check` | 巡检证书健康：按「已过期 / 7 天内 / 8–N 天 / 缺少证书」分组并给处置建议（参数 `within_days`，默认 30） |
+| `plan_renewal` | 制定续期计划：按紧急度排序，标注是否开启自动续期，提示导入证书只能重签 |
+
+两个提示都明确要求 **只输出结论与建议，不直接执行写操作**——需要动手时仍由你确认后调用对应工具。
+
 ## scope 申请与最小权限
 
 远程模式使用的 API Token 在 **系统 → API Token** 页面创建。按用途授予最小 scope：

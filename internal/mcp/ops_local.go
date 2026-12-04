@@ -19,6 +19,7 @@ type LocalDeps struct {
 	Accounts *application.ProviderAccountService
 	DnsAccts *application.DnsProviderAccountService
 	Agents   *application.AgentService
+	Domains  *application.DomainService
 	TaskLogs interface {
 		List(ctx context.Context, limit, offset int) ([]*domain.TaskLog, error)
 	}
@@ -163,7 +164,31 @@ func (o *LocalOps) TaskLogs(ctx context.Context, limit int) ([]*domain.TaskLog, 
 	return o.deps.TaskLogs.List(ctx, limit, 0)
 }
 
-func (o *LocalOps) DownloadCertificate(ctx context.Context, id, format string) ([]byte, string, error) {
+// ListDomains 域名台账富化行（覆盖状态实时计算）
+func (o *LocalOps) ListDomains(ctx context.Context) ([]DomainBrief, error) {
+	if o.deps.Domains == nil {
+		return []DomainBrief{}, nil
+	}
+	items, err := o.deps.Domains.Ledger(ctx, 30) // 30 天与调度器默认续期窗口一致
+	if err != nil {
+		return nil, err
+	}
+	out := make([]DomainBrief, 0, len(items))
+	for _, it := range items {
+		out = append(out, DomainBrief{
+			Name:           it.Name,
+			ExpectedStatus: it.ExpectedStatus,
+			Coverage:       string(it.Coverage),
+			DaysToExpire:   it.DaysToExpire,
+			CertCount:      it.CertCount,
+		})
+	}
+	return out, nil
+}
+
+// DownloadCertificate 按服务器格式打包证书（含私钥），返回 zip 数据与文件名
+func (o *LocalOps) DownloadCertificate(
+	ctx context.Context, id, format string) ([]byte, string, error) {
 	cert, err := o.deps.Certs.Get(ctx, id)
 	if err != nil {
 		return nil, "", err

@@ -9,6 +9,17 @@
 
 ### 新增
 
+- **MCP resources / prompts（M2 第二步）**：AI Agent 可把证书清单一次性读入上下文，并可一键调用预置提示
+  - 资源 3 个 + 模板 1 个（Markdown 表格，按所需 scope 收敛）：
+    `argus://certificates`（全量清单，按剩余天数升序）、`argus://certificates/expiring`（30 天内到期，含已过期）、`argus://domains`（域名台账覆盖状态，缺证书/已过期排前）、`argus://certificates/{id}`（单证书详情）
+  - 提示 2 个：`cert_health_check`（按「已过期 / 7 天内 / 8-N 天 / 缺少证书」分组巡检并要求给处置建议，默认 30 天窗口，可用 `within_days` 覆盖）、`plan_renewal`（续期计划，明确提示 `auto_renew=false` 需人工纳入、导入证书只能重签）
+  - 两者均要求 `certificates:read`，scope 不足时**不注册**（与工具一致）；提示中明确要求"不要直接执行写操作"
+  - 证书详情/清单一律不返回 PEM 与私钥
+  - `CertOps` 新增 `ListDomains`：本地走 `DomainService.Ledger`，远程走 `GET /api/v1/domains`
+  - 测试：渲染 6 例（排序/空态/自动续期列/台账排序）、协议 7 例（resources/list + templates、scope 收敛、读取、无效 URI、prompts/list + 参数代入）、HTTP e2e 断言资源与提示可用
+
+### 新增
+
 - **单证书关闭自动续期**：详情页新增「自动续期」开关，可让某张证书退出调度器的自动续期
   - 关闭后**仍会发送到期提醒**（关闭的是"自动续期"，不是"到期提醒"）——与导入证书同款处理，避免用户以为"没人管了"
   - 新建证书默认开启；导入证书的开关置灰并提示「导入证书无法续期」
