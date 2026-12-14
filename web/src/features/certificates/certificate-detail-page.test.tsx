@@ -313,6 +313,25 @@ describe("CertificateDetailPage 操作按钮守卫", () => {
     )
   })
 })
+describe("CertificateDetailPage 长内容布局", () => {
+  beforeEach(() => {
+    apiMock.get.mockReset()
+    apiMock.post.mockReset()
+    apiMock.put.mockReset()
+    apiMock.post.mockResolvedValue({ data: { code: 0 } })
+    apiMock.put.mockResolvedValue({ data: { code: 0 } })
+  })
+
+  it("超长主域名使用可换行样式，避免撑出横向滚动条", async () => {
+    const longDomain = `${"a".repeat(120)}.example.com`
+    mockCert(certFactory({ primary_domain: longDomain, domains: [longDomain] }))
+    renderPage()
+
+    const title = await screen.findByTitle(longDomain)
+    expect(title).toHaveClass("break-all")
+  })
+})
+
 describe("CertificateDetailPage 证书链提示（移动端兼容）", () => {
   beforeEach(() => {
     apiMock.get.mockReset()

@@ -245,12 +245,14 @@ export function CertificateDetailPage() {
       </div>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle className="flex items-center gap-2">
-            {cert.primary_domain}
+        <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-center sm:justify-between">
+          <CardTitle className="flex min-w-0 items-center gap-2">
+            <span className="break-all" title={cert.primary_domain}>
+              {cert.primary_domain}
+            </span>
             <CertStatusBadge status={cert.status} />
           </CardTitle>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
             <RefreshButton fetching={certFetching} onClick={refresh} />
             <Button
               variant="outline"
@@ -314,7 +316,7 @@ export function CertificateDetailPage() {
             </Dialog>
           </div>
         </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2 text-sm relative">
+        <CardContent className="relative grid gap-4 text-sm md:grid-cols-2 [&>div]:min-w-0">
           <TableRefreshOverlay active={refreshing} label="刷新中..." className="rounded-lg" />
           <div className="space-y-1">
             <p className="text-muted-foreground">SAN 域名</p>
@@ -364,7 +366,7 @@ export function CertificateDetailPage() {
           {cert.verification === "dns01" && (
             <div className="space-y-1">
               <p className="text-muted-foreground">DNS 提供商</p>
-              <p>
+              <p className="break-words">
                 {cert.dns_provider_account_name
                   ? `${cert.dns_provider_account_name}${cert.dns_provider ? `（${cert.dns_provider}）` : ""}`
                   : cert.dns_manual_config
@@ -379,11 +381,14 @@ export function CertificateDetailPage() {
             <p className="text-muted-foreground">部署目标</p>
             <div className="flex gap-1 flex-wrap items-center">
               {cert.deploy_target_ids.length > 0 ? (
-                cert.deploy_target_ids.map((tid) => (
-                  <Badge key={tid} variant="outline">
-                    {targets?.find((t) => t.id === tid)?.name ?? tid}
-                  </Badge>
-                ))
+                cert.deploy_target_ids.map((tid) => {
+                  const targetName = targets?.find((t) => t.id === tid)?.name ?? tid
+                  return (
+                    <Badge key={tid} variant="outline" className="max-w-full truncate" title={targetName}>
+                      {targetName}
+                    </Badge>
+                  )
+                })
               ) : (
                 <span className="text-muted-foreground">未绑定</span>
               )}
@@ -469,7 +474,7 @@ export function CertificateDetailPage() {
           {deployRecords && deployRecords.length > 0 ? (
             <div className="space-y-3">
               {deployRecords.map((r) => (
-                <div key={r.id} className="flex items-center gap-3 text-sm">
+                <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                   {r.status === "success" ? (
                     <Badge variant="outline" className="bg-green-500/15 text-green-600 dark:text-green-400">成功</Badge>
                   ) : r.status === "running" ? (
@@ -477,17 +482,23 @@ export function CertificateDetailPage() {
                   ) : (
                     <Badge variant="outline" className="bg-red-500/15 text-red-600 dark:text-red-400">失败</Badge>
                   )}
-                  <span className="text-muted-foreground">
+                  <span
+                    className="max-w-full truncate text-muted-foreground"
+                    title={targets?.find((t) => t.id === r.target_id)?.name ?? r.target_id}
+                  >
                     {targets?.find((t) => t.id === r.target_id)?.name ?? r.target_id}
                   </span>
                   <span className="text-muted-foreground">
                     {new Date(r.created_at).toLocaleString()}
                   </span>
-                  <span className="font-mono text-xs text-muted-foreground truncate flex-1">
+                  <span
+                    className="min-w-[10rem] flex-1 truncate font-mono text-xs text-muted-foreground"
+                    title={r.message || "-"}
+                  >
                     {r.message || "-"}
                   </span>
                   {r.checksum && (
-                    <span className="font-mono text-xs text-muted-foreground">sha256:{r.checksum.slice(0, 12)}</span>
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground">sha256:{r.checksum.slice(0, 12)}</span>
                   )}
                 </div>
               ))}
@@ -506,14 +517,14 @@ export function CertificateDetailPage() {
           {orders && orders.length > 0 ? (
             <div className="space-y-3">
               {orders.map((o) => (
-                <div key={o.id} className="flex items-center gap-3 text-sm">
+                <div key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                   <OrderStatusBadge status={o.status} />
-                  <span className="font-medium w-16">{o.type}</span>
+                  <span className="w-16 shrink-0 font-medium">{o.type}</span>
                   <span className="text-muted-foreground">
                     {new Date(o.started_at).toLocaleString()}
                   </span>
                   {o.error && (
-                    <span className="font-mono text-xs text-destructive truncate flex-1">
+                    <span className="min-w-[10rem] flex-1 truncate font-mono text-xs text-destructive" title={o.error}>
                       {o.error}
                     </span>
                   )}
@@ -617,6 +628,8 @@ export function CertificateDetailPage() {
                       type="button"
                       size="sm"
                       variant={selected ? "default" : "outline"}
+                      className="h-auto max-w-full whitespace-normal break-words py-1 text-left"
+                      title={t.name}
                       onClick={() => {
                         setSelectedTargets(
                           selected
