@@ -1,19 +1,19 @@
 # 14 交接文档（Handover）
 
-> 最后更新：2026-12-14（v1.7.3 发布后）
+> 最后更新：2026-12-14（v1.8.0 发布后）
 > 适用范围：Argus 单仓库全栈（Go 后端 + React 前端 + 文档站 + CI/CD）
 
 ## 1. 当前状态
 
 | 项 | 状态 |
 |---|---|
-| 当前版本 | **v1.7.3**（已发布，2026-12-14） |
-| 最近发布内容 | **v1.7.3**：证书详情页横向溢出修复。v1.7.2：IIS 部署把中间证书写入 `LocalMachine\CA` + 链自检；签发/导入通过 AIA 自动补链。v1.7.1：Apache 下载包补 `chain.crt`/`fullchain.pem` + `chain_count` 可见性。v1.7.0：单证书自动续期开关 + MCP resources/prompts |
-| 最近版本线 | v1.4.0（MCP stdio）→ v1.5.0（MCP HTTP + 审计归属）→ v1.5.1（PFX legacy）→ v1.6.0（DNS 提供商 + IIS 名称列）→ v1.7.0（自动续期开关 + resources/prompts）→ v1.7.1（Apache 链修复）→ v1.7.2（IIS 中间证书存储 + 自动补链）→ **v1.7.3**（详情页横向溢出） |
-| 仓库同步 | GitHub `iamartinlong/Argus`（主）+ 内网 gitea（`origin`，main + tag 同步；当前 `main`/`origin/main` 均为 `c0a20cd`，v1.7.3 已双端发布） |
+| 当前版本 | **v1.8.0**（已发布，2026-12-14） |
+| 最近发布内容 | **v1.8.0**：裸域 + www 一体化（签发自动补全 / 详情提示 + 重新签发预填 / IIS 多主机名绑定 / 配置指南）。v1.7.3：详情页横向溢出。v1.7.2：IIS 中间证书写入 `LocalMachine\CA` + AIA 自动补链。v1.7.1：Apache 链修复 + `chain_count`。v1.7.0：自动续期开关 + MCP resources/prompts |
+| 最近版本线 | v1.4.0（MCP stdio）→ v1.5.0（MCP HTTP + 审计归属）→ v1.5.1（PFX legacy）→ v1.6.0（DNS 提供商 + IIS 名称列）→ v1.7.0（自动续期开关 + resources/prompts）→ v1.7.1（Apache 链修复）→ v1.7.2（IIS 中间证书存储 + 自动补链）→ v1.7.3（详情页横向溢出）→ **v1.8.0**（裸域 + www 一体化） |
+| 仓库同步 | GitHub `iamartinlong/Argus`（主）+ 内网 gitea（`origin`，main + tag 同步；当前 `main`/`origin/main` 均为 `abbeb22`，v1.8.0 已双端发布） |
 | CI | 4 job（Go vet+test / Web typecheck+build / Cross-build / Docs Pages）+ Release（tag 触发，6 平台 zip + SHA256SUMS） |
 | 未发布改动 | 无（CHANGELOG 无 `[未发布]` 段） |
-| 测试 | **Go 421 个用例 + 前端 96 个全绿**；Go 函数级覆盖率 48.8%（2026-12-04 统计） |
+| 测试 | **Go 422 个用例 + 前端 113 个全绿**；Go 函数级覆盖率 48.9%（2026-12-14 统计） |
 | MCP 能力 | stdio 本地+远程（v1.4.0）+ HTTP 传输 `/mcp`（v1.5.0）+ **resources/prompts（v1.7.0）**；OAuth 未做（API Token 已够用） |
 | 本地开发实例 | **已关闭**（2026-11-03）：8443 服务已停、端口释放、浏览器标签页已关；临时配置 `%TEMP%\opencode\argus-web\` 保留备用。数据 `data/argus.db` 原样保留（含 `admin` 账号） |
 
@@ -276,17 +276,54 @@ Go 381 + 前端 90 全绿；CI 全绿；v1.6.0 已发布（6 平台 zip + SHA256
 
 **发版**：v1.7.3（2026-12-14）。
 
+### 2.17 裸域 + www 一体化（v1.8.0，`196ae5c` / `abbeb22` + tag）
+
+**需求**：签发的证书同时包含裸域 + www，访问两者都能使用同一张证书，并统一跳到一个 canonical 域名。
+
+**P0 已落地**：
+
+1. **签发弹窗**新增「为主域名同时包含 www / 裸域」勾选项（`issue-dialog.tsx`）：
+   - 输入 `ab.com` 提交时自动补 `www.ab.com`，反之亦然；主域名保持第一位
+   - 通配符（`*.ab.com`）不自动补全（避免非法域名）
+   - 勾选后实时预览将签发的域名
+2. **详情页**（`certificate-detail-page.tsx`）：
+   - 主域名缺少 www/裸域时显示提示
+   - 提供「重新签发（含 xxx）」按钮，跳转 `/certificates?issue=1&domains=...`，
+     签发弹窗自动预填两个域名
+3. **IIS 多主机名**（`internal/infrastructure/deploy/iis.go`）：
+   - 「主机名（SNI）」支持逗号/换行/空白分隔多个值（如 `ab.com, www.ab.com`）
+   - 部署脚本循环创建全部 `netsh`（HTTP.sys）与 IIS 站点绑定
+   - 单值配置行为不变；空值仍走通配绑定
+   - 前端 `DomainInput` 去掉 `single`，部署目标页面支持多个主机名
+4. **文档**：
+   - 新增 `site-docs/docs/guide/domain-www.md`（签发、DNS/HTTP 验证、
+     Nginx/Apache/IIS 一跳 301、验收、常见坑）
+   - `deploy-targets/iis.md` 补充多主机名与裸域 + www 说明
+   - 侧边栏「快速开始」加入该指南
+
+**测试**：前端 113（新增域名工具 17 例、签发弹窗勾选/预填 3 例、详情提示 1 例）；
+Go 422（新增 IIS 多主机名脚本用例）；`tsc` / vitest / go test / e2e / docs build / CI 全绿。
+
+**发版**：v1.8.0（2026-12-14）。
+
+**P1 待继续**（按原顺序）：
+
+- 下载中心生成「服务器配置片段」（Nginx/Apache/IIS web.config，按 canonical 生成 301）
+- 部署后自动探测两个域名（TLS + 301），结果写入部署记录
+- 域名台账 canonical 标记 / 自动带出别名
+
 ## 3. 待办（TODO）
 
 ### P1 — 近期
 
 | # | 事项 | 说明 | 负责方 |
 |---|---|---|---|
-| T1 | **生产环境升级 v1.7.3 并启用 MCP HTTP** | 两步：①升级二进制（先 `argus backup`）；②`config.yaml` 加 `mcp.enabled: true` 并重启。v1.7.3 已包含 `/mcp`、resources/prompts、自动续期开关、PFX legacy、Apache/IIS 证书链修复、详情页溢出修复 | 用户侧操作 |
+| T1 | **生产环境升级 v1.8.0 并启用 MCP HTTP** | 两步：①升级二进制（先 `argus backup`）；②`config.yaml` 加 `mcp.enabled: true` 并重启。v1.8.0 已包含 `/mcp`、resources/prompts、自动续期开关、PFX legacy、Apache/IIS 证书链修复、详情页溢出修复、裸域 + www 一体化 | 用户侧操作 |
 | T2 | **M2 收尾** | HTTP 传输（`f238da3` + `caff1f6`）与 **resources/prompts（v1.7.0，T12）** 均已完成并实测。剩余仅 **OAuth 评估**（多用户各自登录授权，替代共享 token；当前 API Token 已够用，建议不做）。DNS rebinding 已由 SDK 默认防护 + 标准库跨源防护解决 | 待排期 |
 | T3 | ~~清理本地开发实例~~ | **已完成（2026-11-03）**：8443 服务已停、进程无残留、端口已释放、浏览器标签页已关；临时配置 `%TEMP%\opencode\argus-web\` 保留备用（启动脚本见 §5）。数据 `data/argus.db` 原样保留 | ✅ |
 | T17 | **验证 IIS 证书链修复（v1.7.2+，当前 v1.7.3）** | 升级服务器 → 重新部署一次 IIS 目标（脚本由服务器下发，Agent 无需升级）→ 手机访问；用 `openssl s_client` 确认下发 ≥2 张证书；若部署记录提示「本机证书链构建失败（可能缺少根证书）」，更新服务器根证书（ISRG Root X1） | 用户侧操作 |
-| T19 | **验证 v1.7.3 详情页溢出修复** | 升级后打开证书详情页（建议窄窗口 / 手机宽度），确认无左右滚动条；重点看长域名、长 DNS 账户名、长部署目标名、长错误 / 部署消息；若仍有溢出，用 §4.3 的 Console 脚本定位超宽节点并发我 | 用户侧操作 |
+| T19 | **验证详情页溢出修复（v1.7.3+，当前 v1.8.0）** | 升级后打开证书详情页（建议窄窗口 / 手机宽度），确认无左右滚动条；重点看长域名、长 DNS 账户名、长部署目标名、长错误 / 部署消息；若仍有溢出，用 §4.3 的 Console 脚本定位超宽节点并发我 | 用户侧操作 |
+| T20 | **P1：配置片段 + 部署后验证** | ①下载中心生成 Nginx/Apache/IIS web.config 的 canonical 301 片段；②部署后自动探测裸域/www 的 TLS 与 301，写入部署记录；③域名台账 canonical 标记。见 §2.17 末尾 | 待排期 |
 
 ### P2 — 可选增强
 
@@ -366,6 +403,7 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\opencode\argus-mcp-verify.ps1
 | **IIS 中间证书必须进 `LocalMachine\CA`** | 部分 Windows Server 的 `Import-PfxCertificate` 只放「个人」存储，HTTP.sys 不查该存储 → IIS 只下发叶子证书，手机报 `CERT_AUTHORITY_INVALID`。IIS 脚本已显式写 CA 并自检（v1.7.2） |
 | **AIA 补链默认拒绝私网** | `certchain.Complete` 生产默认只允许公网 http(s)，内网 CA 的 AIA 会被拒（记录日志但不阻断签发/导入）；需要时手动导入完整链 |
 | **长内容把页面撑宽** | 长域名 / 账户名 / 部署目标名 / 错误消息：容器需 `min-w-0`，不可断行文本用 `break-all` / `truncate`，flex 行加 `flex-wrap`；`SidebarInset` 也需 `min-w-0`（v1.7.3） |
+| **裸域 + www** | 签发时两个域名都要填；`*.ab.com` 不覆盖 `ab.com`；证书只保证 TLS，301 跳转仍需服务器配置；IIS「主机名」可逗号分隔多个，一次创建全部绑定（v1.8.0） |
 | **PowerShell here-string 匹配文件内容常失败** | 目标 Go 文件多为 LF 行尾，而 here-string 是 CRLF——匹配前先 `-replace "\r\n","\n"` 归一化；或直接用 edit 工具（ASCII 片段） |
 | **PS 5.1 无 3 参数 `Replace` / `IndexOf` 后要手动拼** | `$t.Replace($a,$b,1)` 会报"找不到替换"；用 `IndexOf` + `Substring` 拼接实现单次替换 |
 | **`go test -race` 本机跑不了** | 需 gcc/cgo，Windows 开发机未装；并发单测可跑，竞态检测靠 CI（Linux） |
@@ -384,7 +422,7 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\opencode\argus-mcp-verify.ps1
 | 项 | 值 |
 |---|---|
 | 地址 | http://127.0.0.1:8443 |
-| 二进制 | `D:\opencode\SuperCert\build\argus.exe`（2026-12-04 已用 v1.7.2 源码构建；如需与 Release 完全一致可重新 `go build`） |
+| 二进制 | `D:\opencode\SuperCert\build\argus.exe`（2026-12-14 已用 v1.8.0 源码构建；如需与 Release 完全一致可重新 `go build`） |
 | 配置 | `%TEMP%\opencode\argus-web\config.yaml`（临时目录，不污染仓库） |
 | 数据 | 仓库 `data/argus.db`（gitignore；**库里基本是空的**，只有 admin 用户） |
 | 管理员 | `admin` / `DevReset2026Argus`（开发环境临时值，≥12 位含大小写数字） |
