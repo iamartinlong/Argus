@@ -352,14 +352,16 @@ function TargetFields({ type, scene, form, agents, onGoToAgents }: TargetFieldsP
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label>主机名（SNI，多站点同端口必填，如 www.example.com）</Label>
+                    <Label>主机名（SNI，可多个，逗号分隔，如 ab.com, www.ab.com）</Label>
                     <DomainInput
-                      single
                       value={watch("hostname") ?? ""}
                       onChange={(v) => setValue("hostname", v)}
-                      placeholder="www.example.com（留空则通配，单站点可用）"
+                      placeholder="ab.com, www.ab.com（留空则通配，单站点可用）"
                     />
-                    <p className="text-xs text-muted-foreground">同 IP 同端口多站点需不同主机名并启用 SNI，否则第二站点绑定会失败或主机名为空；可直接输入或点右侧按钮从域名台账选择</p>
+                    <p className="text-xs text-muted-foreground">
+                      多个主机名会为同一 IIS 站点创建多个绑定（裸域 + www 常用）；同 IP 同端口多站点需启用
+                      SNI，否则第二个站点绑定会失败
+                    </p>
                   </div>
                 </>
               )}

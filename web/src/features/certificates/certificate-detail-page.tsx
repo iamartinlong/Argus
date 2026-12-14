@@ -28,6 +28,7 @@ import { api, getErrorMessage, getErrorMessageAsync } from "@/lib/api"
 import { RefreshButton } from "@/components/refresh-button"
 import { TableRefreshOverlay } from "@/components/table-refresh-overlay"
 import { useTableRefresh } from "@/hooks/use-table-refresh"
+import { missingWwwAlias } from "@/lib/domains"
 import { NOTIFICATION_EVENTS, type Certificate, type Order } from "@/lib/types"
 import { CertStatusBadge, OrderStatusBadge } from "./status-badge"
 
@@ -235,6 +236,10 @@ export function CertificateDetailPage() {
     )
   }
 
+  const suggestedAlias = missingWwwAlias(
+    cert.domains?.length ? cert.domains : [cert.primary_domain],
+  )
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
@@ -423,6 +428,32 @@ export function CertificateDetailPage() {
                   部署到手机等移动端时可能报「证书颁发机构无效（ERR_CERT_AUTHORITY_INVALID）」。请确认服务器使用的是
                   <code className="mx-1 font-mono">fullchain</code>（叶子 + 中间证书）；下载时可选用 nginx 格式的
                   <code className="mx-1 font-mono">fullchain.pem</code>。
+                </AlertDescription>
+              </Alert>
+            </div>
+          )}
+          {suggestedAlias && (
+            <div className="space-y-1 md:col-span-2">
+              <Alert>
+                <TriangleAlert className="size-4" />
+                <AlertTitle>建议同时包含 {suggestedAlias}</AlertTitle>
+                <AlertDescription>
+                  当前证书只覆盖 {cert.primary_domain}，访问 {suggestedAlias} 会出现证书不匹配。
+                  重新签发时把两个域名都加入即可；自动跳转仍需在 Web 服务器配置。
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    onClick={() =>
+                      navigate(
+                        `/certificates?issue=1&domains=${encodeURIComponent(
+                          [cert.primary_domain, suggestedAlias].join(","),
+                        )}`,
+                      )
+                    }
+                  >
+                    重新签发（含 {suggestedAlias}）
+                  </Button>
                 </AlertDescription>
               </Alert>
             </div>

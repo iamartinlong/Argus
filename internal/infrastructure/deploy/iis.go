@@ -5,6 +5,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"golang.org/x/crypto/ssh"
 )
@@ -47,7 +48,7 @@ func deployIISOverSSHWithHostname(client *ssh.Client, hostLabel, pfxPath string,
 	return msg, nil
 }
 
-// IISHookScriptV2 内置 IIS 部署脚本（占位符：{pfx_path} {pfx_password} {iis_bindings} {site_binding_section} {hostname}）
+// IISHookScriptV2 内置 IIS 部署脚本（占位符：{pfx_path} {pfx_password} {iis_bindings} {site_binding_section} {hostnames}）
 // 流程：导入 PFX 到 LocalMachine\My → 中间证书写入 LocalMachine\CA → netsh 更新 HTTP.sys https 绑定（SNI 时用 hostnameport，单站点无主机名时回退 ipport）
 //
 //	→ 可选 IIS 站点绑定更新（WebAdministration，site_name 非空时启用，含 HostHeader+SNI）→ 删除远端 PFX
@@ -92,19 +93,22 @@ if ($friendlyName) {
     catch { Write-Warning "设置证书友好名称失败（不影响部署）: $_" }
 }
 $appId = '{00000000-0000-0000-0000-000000000000}'
-$hostname = '{hostname}'
-foreach ($port in @({iis_bindings})) {
-    if ($hostname) {
-        $hport = "$($hostname):$port"
-        netsh http show sslcert hostnameport=$hport 2>$null | Out-Null
-        if ($LASTEXITCODE -eq 0) { netsh http delete sslcert hostnameport=$hport }
-        netsh http add sslcert hostnameport=$hport certhash=$thumb appid='{00000000-0000-0000-0000-000000000000}' certstorename=MY
-        if ($LASTEXITCODE -ne 0) { throw "netsh add sslcert hostnameport failed for $hport" }
-    } else {
-        netsh http show sslcert ipport=0.0.0.0:$port 2>$null | Out-Null
-        if ($LASTEXITCODE -eq 0) { netsh http delete sslcert ipport=0.0.0.0:$port }
-        netsh http add sslcert ipport=0.0.0.0:$port certhash=$thumb appid='{00000000-0000-0000-0000-000000000000}'
-        if ($LASTEXITCODE -ne 0) { throw "netsh add sslcert failed for port $port" }
+$hostnames = @({hostnames})
+if ($hostnames.Count -eq 0) { $hostnames = @('') }
+foreach ($hostname in $hostnames) {
+    foreach ($port in @({iis_bindings})) {
+        if ($hostname) {
+            $hport = "$($hostname):$port"
+            netsh http show sslcert hostnameport=$hport 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) { netsh http delete sslcert hostnameport=$hport }
+            netsh http add sslcert hostnameport=$hport certhash=$thumb appid='{00000000-0000-0000-0000-000000000000}' certstorename=MY
+            if ($LASTEXITCODE -ne 0) { throw "netsh add sslcert hostnameport failed for $hport" }
+        } else {
+            netsh http show sslcert ipport=0.0.0.0:$port 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) { netsh http delete sslcert ipport=0.0.0.0:$port }
+            netsh http add sslcert ipport=0.0.0.0:$port certhash=$thumb appid='{00000000-0000-0000-0000-000000000000}'
+            if ($LASTEXITCODE -ne 0) { throw "netsh add sslcert failed for port $port" }
+        }
     }
 }
 {site_binding_section}
@@ -112,33 +116,68 @@ Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
 Write-Output "IIS https bindings updated with cert $thumb"`
 
 // IISSiteBindingSection IIS 站点绑定更新（WebAdministration，IIS 7+，支持 SNI）
-// hostname 非空时以 HostHeader+SNI（SslFlags 1）创建，否则回退为通配绑定（单站点兼容）
+// hostnames 非空时以 HostHeader+SNI（SslFlags 1）创建，否则回退为通配绑定（单站点兼容）
 const IISSiteBindingSection = `Import-Module WebAdministration -ErrorAction SilentlyContinue
-$hostname = '{hostname}'
-foreach ($port in @({iis_bindings})) {
-    if ($hostname) {
-        $binding = Get-WebBinding -Name '{site_name}' -Protocol "https" -Port $port -HostHeader $hostname -ErrorAction SilentlyContinue
-        if ($binding) {
-            $binding.AddSslCertificate($thumb, "My")
+$hostnames = @({hostnames})
+if ($hostnames.Count -eq 0) { $hostnames = @('') }
+foreach ($hostname in $hostnames) {
+    foreach ($port in @({iis_bindings})) {
+        if ($hostname) {
+            $binding = Get-WebBinding -Name '{site_name}' -Protocol "https" -Port $port -HostHeader $hostname -ErrorAction SilentlyContinue
+            if ($binding) {
+                $binding.AddSslCertificate($thumb, "My")
+            } else {
+                New-WebBinding -Name '{site_name}' -Protocol "https" -Port $port -HostHeader $hostname -SslFlags 1 -ErrorAction Stop
+                $nb = Get-WebBinding -Name '{site_name}' -Protocol "https" -Port $port -HostHeader $hostname -ErrorAction Stop
+                $nb.AddSslCertificate($thumb, "My")
+            }
         } else {
-            New-WebBinding -Name '{site_name}' -Protocol "https" -Port $port -HostHeader $hostname -SslFlags 1 -ErrorAction Stop
-            $nb = Get-WebBinding -Name '{site_name}' -Protocol "https" -Port $port -HostHeader $hostname -ErrorAction Stop
-            $nb.AddSslCertificate($thumb, "My")
-        }
-    } else {
-        $binding = Get-WebBinding -Name '{site_name}' -Protocol "https" -Port $port -ErrorAction SilentlyContinue
-        if ($binding) {
-            $binding.AddSslCertificate($thumb, "My")
-        } else {
-            New-WebBinding -Name '{site_name}' -Protocol "https" -Port $port -ErrorAction Stop
-            $nb = Get-WebBinding -Name '{site_name}' -Protocol "https" -Port $port -ErrorAction Stop
-            $nb.AddSslCertificate($thumb, "My")
+            $binding = Get-WebBinding -Name '{site_name}' -Protocol "https" -Port $port -ErrorAction SilentlyContinue
+            if ($binding) {
+                $binding.AddSslCertificate($thumb, "My")
+            } else {
+                New-WebBinding -Name '{site_name}' -Protocol "https" -Port $port -ErrorAction Stop
+                $nb = Get-WebBinding -Name '{site_name}' -Protocol "https" -Port $port -ErrorAction Stop
+                $nb.AddSslCertificate($thumb, "My")
+            }
         }
     }
 }`
 
 // escapePSSingleQuote 转义 PowerShell 单引号字符串（单引号内 ” 表示一个单引号）
 func escapePSSingleQuote(s string) string { return strings.ReplaceAll(s, "'", "''") }
+
+// splitHostnames 解析逗号/分号/空白分隔的主机名，去重保序。
+// 兼容旧的单值配置；多个值用于同一 IIS 站点绑定裸域 + www。
+func splitHostnames(raw string) []string {
+	fields := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == ';' || unicode.IsSpace(r)
+	})
+	out := make([]string, 0, len(fields))
+	seen := map[string]bool{}
+	for _, f := range fields {
+		f = strings.TrimSpace(f)
+		if f == "" {
+			continue
+		}
+		key := strings.ToLower(f)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, f)
+	}
+	return out
+}
+
+// psStringList 渲染 PowerShell 单引号数组元素（不含 @() 外壳）。
+func psStringList(values []string) string {
+	quoted := make([]string, 0, len(values))
+	for _, v := range values {
+		quoted = append(quoted, "'"+escapePSSingleQuote(v)+"'")
+	}
+	return strings.Join(quoted, ", ")
+}
 
 // RenderIISScriptV2 渲染内置 IIS 部署脚本（v2）
 func RenderIISScriptV2(pfxPath, pfxPassword string, bindings []int, siteName string) string {
@@ -151,17 +190,19 @@ func RenderIISScriptV2WithHostname(pfxPath, pfxPassword string, bindings []int, 
 	for _, p := range bindings {
 		ports = append(ports, fmt.Sprintf("%d", p))
 	}
+	hosts := splitHostnames(hostname)
+	hostsLiteral := psStringList(hosts)
 	siteSection := ""
 	if siteName != "" {
 		siteSection = strings.ReplaceAll(IISSiteBindingSection, "{site_name}", escapePSSingleQuote(siteName))
 		siteSection = strings.ReplaceAll(siteSection, "{iis_bindings}", strings.Join(ports, ", "))
-		siteSection = strings.ReplaceAll(siteSection, "{hostname}", escapePSSingleQuote(hostname))
+		siteSection = strings.ReplaceAll(siteSection, "{hostnames}", hostsLiteral)
 	}
 	r := strings.NewReplacer(
 		"{pfx_path}", escapePSSingleQuote(pfxPath),
 		"{pfx_password}", escapePSSingleQuote(pfxPassword),
 		"{iis_bindings}", strings.Join(ports, ", "),
-		"{hostname}", escapePSSingleQuote(hostname),
+		"{hostnames}", hostsLiteral,
 		"{friendly_name}", escapePSSingleQuote(friendlyName),
 		"{site_binding_section}", siteSection,
 	)
@@ -177,24 +218,27 @@ func RenderIISScript(pfxPath, pfxPassword string, bindings []int) string {
 // 语法：appcmd set site "Name" /+bindings.[protocol='https',bindingInformation='*:443:hostname',sslFlags='1']
 // hostname 为空时回退为通配（单站点），非空时 SNI；证书与端口关联由 netsh hostnameport/ipport 完成
 const IISSiteBindingSectionAppCmd = `$appcmd = Join-Path $env:windir 'system32\inetsrv\appcmd.exe'
+$hostnames = @({hostnames})
+if ($hostnames.Count -eq 0) { $hostnames = @('') }
 foreach ($port in @({iis_bindings})) {
-    $h = '{hostname}'
-    # 幂等：绑定已存在时先删除再重建（appcmd 重复添加相同 binding 会报错）
-    # 注意：$port 后紧跟冒号会被 PowerShell 当作作用域前缀，必须用 ${port} 包裹
-    $bindingInfo = if ($h) { "*:${port}:$h" } else { "*:${port}:" }
-    $listPat = if ($h) { "https/*:${port}:$h" } else { "https/*:${port}:" }
-    $existing = & $appcmd list binding "site/{site_name}" 2>$null | Select-String $listPat
-    if ($existing) {
-        $delArg = if ($h) { "/-bindings.[protocol='https',bindingInformation='*:${port}:$h',sslFlags='1']" } else { "/-bindings.[protocol='https',bindingInformation='*:${port}:']" }
-        & $appcmd set site '{site_name}' $delArg 2>&1 | Out-Null
+    foreach ($h in $hostnames) {
+        # 幂等：绑定已存在时先删除再重建（appcmd 重复添加相同 binding 会报错）
+        # 注意：$port 后紧跟冒号会被 PowerShell 当作作用域前缀，必须用 ${port} 包裹
+        $bindingInfo = if ($h) { "*:${port}:$h" } else { "*:${port}:" }
+        $listPat = if ($h) { "https/*:${port}:$h" } else { "https/*:${port}:" }
+        $existing = & $appcmd list binding "site/{site_name}" 2>$null | Select-String $listPat
+        if ($existing) {
+            $delArg = if ($h) { "/-bindings.[protocol='https',bindingInformation='*:${port}:$h',sslFlags='1']" } else { "/-bindings.[protocol='https',bindingInformation='*:${port}:']" }
+            & $appcmd set site '{site_name}' $delArg 2>&1 | Out-Null
+        }
+        $arg = if ($h) { "/+bindings.[protocol='https',bindingInformation='*:${port}:$h',sslFlags='1']" } else { "/+bindings.[protocol='https',bindingInformation='*:${port}:']" }
+        $appOut = & $appcmd set site '{site_name}' $arg 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "appcmd 添加 https 绑定失败（site={site_name} port=$port hostname=$h）: $appOut" }
+        Write-Output ("appcmd site bind: " + ($appOut -join ' '))
     }
-    $arg = if ($h) { "/+bindings.[protocol='https',bindingInformation='*:${port}:$h',sslFlags='1']" } else { "/+bindings.[protocol='https',bindingInformation='*:${port}:']" }
-    $appOut = & $appcmd set site '{site_name}' $arg 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "appcmd 添加 https 绑定失败（site={site_name} port=$port hostname=$h）: $appOut" }
-    Write-Output ("appcmd site bind: " + ($appOut -join ' '))
 }`
 
-// IISHookScriptAgentV2 agent 场景内置 IIS 部署脚本（占位符：{pfx_path} {pfx_password} {iis_bindings} {site_binding_section} {hostname}）
+// IISHookScriptAgentV2 agent 场景内置 IIS 部署脚本（占位符：{pfx_path} {pfx_password} {iis_bindings} {site_binding_section} {hostnames}）
 // 流程：导入 PFX 到 LocalMachine\My → 中间证书写入 LocalMachine\CA → netsh 更新 HTTP.sys https 绑定（SNI 用 hostnameport，否则 ipport） → 可选 appcmd 站点绑定（SNI） → 删除远端 PFX
 // 与 IISHookScriptV2 区别：站点绑定用 appcmd（免 WebAdministration），供 agent 通道自动生成。
 const IISHookScriptAgentV2 = `$ErrorActionPreference = 'Stop'
@@ -238,19 +282,22 @@ if ($friendlyName) {
     catch { Write-Warning "设置证书友好名称失败（不影响部署）: $_" }
 }
 $appId = '{00000000-0000-0000-0000-000000000000}'
-$hostname = '{hostname}'
-foreach ($port in @({iis_bindings})) {
-    if ($hostname) {
-        $hport = "$($hostname):$port"
-        netsh http show sslcert hostnameport=$hport 2>$null | Out-Null
-        if ($LASTEXITCODE -eq 0) { netsh http delete sslcert hostnameport=$hport }
-        netsh http add sslcert hostnameport=$hport certhash=$thumb appid='{00000000-0000-0000-0000-000000000000}' certstorename=MY
-        if ($LASTEXITCODE -ne 0) { throw "netsh add sslcert hostnameport failed for $hport" }
-    } else {
-        netsh http show sslcert ipport=0.0.0.0:$port 2>$null | Out-Null
-        if ($LASTEXITCODE -eq 0) { netsh http delete sslcert ipport=0.0.0.0:$port }
-        netsh http add sslcert ipport=0.0.0.0:$port certhash=$thumb appid='{00000000-0000-0000-0000-000000000000}'
-        if ($LASTEXITCODE -ne 0) { throw "netsh add sslcert failed for port $port" }
+$hostnames = @({hostnames})
+if ($hostnames.Count -eq 0) { $hostnames = @('') }
+foreach ($hostname in $hostnames) {
+    foreach ($port in @({iis_bindings})) {
+        if ($hostname) {
+            $hport = "$($hostname):$port"
+            netsh http show sslcert hostnameport=$hport 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) { netsh http delete sslcert hostnameport=$hport }
+            netsh http add sslcert hostnameport=$hport certhash=$thumb appid='{00000000-0000-0000-0000-000000000000}' certstorename=MY
+            if ($LASTEXITCODE -ne 0) { throw "netsh add sslcert hostnameport failed for $hport" }
+        } else {
+            netsh http show sslcert ipport=0.0.0.0:$port 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) { netsh http delete sslcert ipport=0.0.0.0:$port }
+            netsh http add sslcert ipport=0.0.0.0:$port certhash=$thumb appid='{00000000-0000-0000-0000-000000000000}'
+            if ($LASTEXITCODE -ne 0) { throw "netsh add sslcert failed for port $port" }
+        }
     }
 }
 {site_binding_section}
@@ -264,18 +311,20 @@ func RenderIISAgentScriptV2(pfxPath, pfxPassword string, bindings []int, siteNam
 	for _, p := range bindings {
 		ports = append(ports, fmt.Sprintf("%d", p))
 	}
+	hosts := splitHostnames(hostname)
+	hostsLiteral := psStringList(hosts)
 	siteSection := ""
 	if siteName != "" {
 		siteSection = strings.ReplaceAll(IISSiteBindingSectionAppCmd, "{site_name}", escapePSSingleQuote(siteName))
 		siteSection = strings.ReplaceAll(siteSection, "{iis_bindings}", strings.Join(ports, ", "))
-		siteSection = strings.ReplaceAll(siteSection, "{hostname}", escapePSSingleQuote(hostname))
+		siteSection = strings.ReplaceAll(siteSection, "{hostnames}", hostsLiteral)
 	}
 	r := strings.NewReplacer(
 		"{pfx_path}", escapePSSingleQuote(pfxPath),
 		"{pfx_password}", escapePSSingleQuote(pfxPassword),
 		"{iis_bindings}", strings.Join(ports, ", "),
 		"{site_binding_section}", siteSection,
-		"{hostname}", escapePSSingleQuote(hostname),
+		"{hostnames}", hostsLiteral,
 		"{friendly_name}", escapePSSingleQuote(friendlyName),
 	)
 	return r.Replace(IISHookScriptAgentV2)

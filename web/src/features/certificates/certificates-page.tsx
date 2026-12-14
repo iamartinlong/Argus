@@ -1,5 +1,5 @@
-import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useEffect, useState } from "react"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { Plus, RefreshCcw, Rocket, Upload, ShieldCheck } from "lucide-react"
 import { toast } from "sonner"
@@ -52,7 +52,10 @@ interface BatchResult {
 export function CertificatesPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [issueOpen, setIssueOpen] = useState(false)
+  // 详情页「重新签发（含 www）」会带 ?issue=1&domains=... 过来，预填域名后清理参数
+  const [issueDomains, setIssueDomains] = useState("")
   const [importOpen, setImportOpen] = useState(false)
   const [deployOpen, setDeployOpen] = useState(false)
   const [deployTarget, setDeployTarget] = useState("")
@@ -60,6 +63,16 @@ export function CertificatesPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Certificate | null>(null)
   const [renewOpen, setRenewOpen] = useState(false)
+
+  useEffect(() => {
+    if (searchParams.get("issue") !== "1") return
+    setIssueDomains(searchParams.get("domains") ?? "")
+    setIssueOpen(true)
+    const next = new URLSearchParams(searchParams)
+    next.delete("issue")
+    next.delete("domains")
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams])
 
   const { data: certs, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["certificates"],
@@ -173,7 +186,12 @@ export function CertificatesPage() {
             <Upload className="mr-2 size-4" />
             导入证书
           </Button>
-          <Button onClick={() => setIssueOpen(true)}>
+          <Button
+            onClick={() => {
+              setIssueDomains("")
+              setIssueOpen(true)
+            }}
+          >
             <Plus className="mr-2 size-4" />
             签发证书
           </Button>
@@ -313,7 +331,14 @@ export function CertificatesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <IssueDialog open={issueOpen} onOpenChange={setIssueOpen} />
+      <IssueDialog
+        open={issueOpen}
+        onOpenChange={(o) => {
+          setIssueOpen(o)
+          if (!o) setIssueDomains("")
+        }}
+        initialDomains={issueDomains}
+      />
       <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent>

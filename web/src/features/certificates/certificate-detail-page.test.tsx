@@ -332,6 +332,36 @@ describe("CertificateDetailPage 长内容布局", () => {
   })
 })
 
+describe("CertificateDetailPage www / 裸域覆盖提示", () => {
+  beforeEach(() => {
+    apiMock.get.mockReset()
+    apiMock.post.mockReset()
+    apiMock.put.mockReset()
+    apiMock.post.mockResolvedValue({ data: { code: 0 } })
+    apiMock.put.mockResolvedValue({ data: { code: 0 } })
+  })
+
+  it("只有裸域时提示建议同时包含 www", async () => {
+    mockCert(certFactory({ primary_domain: "ab.com", domains: ["ab.com"] }))
+    renderPage()
+
+    expect(await screen.findByText("建议同时包含 www.ab.com")).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "重新签发（含 www.ab.com）" }),
+    ).toBeInTheDocument()
+  })
+
+  it("已同时包含裸域和 www 时不提示", async () => {
+    mockCert(
+      certFactory({ primary_domain: "ab.com", domains: ["ab.com", "www.ab.com"] }),
+    )
+    renderPage()
+    await screen.findByTitle("ab.com")
+
+    expect(screen.queryByText("建议同时包含 www.ab.com")).not.toBeInTheDocument()
+  })
+})
+
 describe("CertificateDetailPage 证书链提示（移动端兼容）", () => {
   beforeEach(() => {
     apiMock.get.mockReset()

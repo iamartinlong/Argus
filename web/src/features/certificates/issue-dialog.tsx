@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { api, getErrorMessage } from "@/lib/api"
+import { isWildcardDomain, parseDomainTokens, withWwwCounterpart } from "@/lib/domains"
 import { NOTIFICATION_EVENTS, type AcmeAccount, type ContactPerson, type DnsProviderAccount } from "@/lib/types"
 import { DomainInput } from "@/components/domain-input"
 import { EmptySelectHint } from "@/components/empty-select-hint"
@@ -79,11 +80,15 @@ const DEFAULT_VALUES: IssueForm = {
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** 打开时预填的域名（重新签发入口用） */
+  initialDomains?: string
 }
 
-export function IssueDialog({ open, onOpenChange }: Props) {
+export function IssueDialog({ open, onOpenChange, initialDomains = "" }: Props) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  // 为主域名同时包含 www / 裸域（提交时展开，不直接改用户输入）
+  const [includeWww, setIncludeWww] = useState(false)
   const { data: accounts } = useQuery({
     queryKey: ["acme-accounts"],
     queryFn: async () => {
@@ -162,9 +167,9 @@ export function IssueDialog({ open, onOpenChange }: Props) {
 
   const issue = useMutation({
     mutationFn: async (values: IssueForm) => {
-      const domains = values.domains
-        ? values.domains.split(/[\s,]+/).filter(Boolean).map((d) => d.trim())
-        : []
+      const parsed = parseDomainTokens(values.domains ?? "")
+      const domains =
+        includeWww && !parsed.some(isWildcardDomain) ? withWwwCounterpart(parsed) : parsed
       await api.post("/certificates", {
         domains,
         account_id: values.account_id,
@@ -197,14 +202,19 @@ export function IssueDialog({ open, onOpenChange }: Props) {
   const { reset: resetIssue } = issue
   useEffect(() => {
     if (open) {
-      reset(DEFAULT_VALUES)
+      reset(initialDomains ? { ...DEFAULT_VALUES, domains: initialDomains } : DEFAULT_VALUES)
       resetIssue()
+      setIncludeWww(false)
     }
-  }, [open, reset, resetIssue])
+  }, [open, initialDomains, reset, resetIssue])
 
   const selectedAccount = accounts?.find((a) => a.id === watch("account_id"))
   const isCloudProvider = selectedAccount && selectedAccount.provider !== "acme"
   const csrMode = watch("csr_mode") ?? false
+  const parsedDomains = parseDomainTokens(watch("domains") ?? "")
+  const hasWildcard = parsedDomains.some(isWildcardDomain)
+  const effectiveIncludeWww = includeWww && !hasWildcard
+  const previewDomains = effectiveIncludeWww ? withWwwCounterpart(parsedDomains) : parsedDomains
 
   return (
     <Dialog
@@ -215,6 +225,7 @@ export function IssueDialog({ open, onOpenChange }: Props) {
         if (!o) {
           reset(DEFAULT_VALUES)
           resetIssue()
+          setIncludeWww(false)
         }
         onOpenChange(o)
       }}
@@ -316,6 +327,25 @@ export function IssueDialog({ open, onOpenChange }: Props) {
               <p className="text-xs text-muted-foreground">
                 可直接输入（回车添加，逗号/空格分隔多个），或点右侧按钮从域名台账选择
               </p>
+              <label className="flex cursor-pointer items-start gap-3 rounded-md border p-3">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 accent-primary"
+                  checked={effectiveIncludeWww}
+                  disabled={hasWildcard}
+                  onChange={(e) => setIncludeWww(e.target.checked)}
+                />
+                <span className="space-y-0.5">
+                  <span className="block text-sm font-medium">为主域名同时包含 www / 裸域</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {hasWildcard
+                      ? "通配符（*.example.com）无法自动补全裸域，请手动填写两个域名"
+                      : effectiveIncludeWww && previewDomains.length > 1
+                        ? `将签发：${previewDomains.join("、")}`
+                        : "主域名是 ab.com 时自动加入 www.ab.com，反之亦然"}
+                  </span>
+                </span>
+              </label>
               {errors.domains && (
                 <p className="text-sm text-destructive">{errors.domains.message}</p>
               )}

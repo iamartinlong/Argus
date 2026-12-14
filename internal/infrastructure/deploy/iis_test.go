@@ -110,11 +110,12 @@ func TestRenderIISScriptV2WithoutSite(t *testing.T) {
 func TestIISScriptV2SiteSectionRendered(t *testing.T) {
 	section := strings.ReplaceAll(IISSiteBindingSection, "{site_name}", "MySite")
 	section = strings.ReplaceAll(section, "{iis_bindings}", "443")
+	section = strings.ReplaceAll(section, "{hostnames}", "'todo.example.com'")
 	if !strings.Contains(section, "New-WebBinding -Name 'MySite'") {
 		t.Fatalf("unexpected site section: %s", section)
 	}
-	if !strings.Contains(section, "AddSslCertificate") {
-		t.Fatal("expected AddSslCertificate")
+	if !strings.Contains(section, "AddSslCertificate") || !strings.Contains(section, "$hostnames = @('todo.example.com')") {
+		t.Fatal("expected AddSslCertificate and hostnames array")
 	}
 }
 
@@ -136,9 +137,9 @@ func TestRenderIISAgentScriptV2(t *testing.T) {
 			t.Fatalf("script missing %q\n%s", c, script)
 		}
 	}
-	// appcmd 站点绑定语法（SNI：hostname 存于 $h，${port} 防止作用域解析）
-	if !strings.Contains(script, "$h = 'todo.example.com'") {
-		t.Fatalf("appcmd hostname variable missing\n%s", script)
+	// appcmd 站点绑定语法（SNI：hostname 循环 $h，${port} 防止作用域解析）
+	if !strings.Contains(script, "$hostnames = @('todo.example.com')") {
+		t.Fatalf("appcmd hostnames variable missing\n%s", script)
 	}
 	if !strings.Contains(script, "bindingInformation='*:${port}:$h',sslFlags='1']") {
 		t.Fatalf("appcmd SNI binding missing\n%s", script)
@@ -177,12 +178,35 @@ func TestRenderIISAgentScriptV2WithoutSite(t *testing.T) {
 func TestIISAgentSiteSectionRendered(t *testing.T) {
 	section := strings.ReplaceAll(IISSiteBindingSectionAppCmd, "{site_name}", "MySite")
 	section = strings.ReplaceAll(section, "{iis_bindings}", "443, 8443")
-	section = strings.ReplaceAll(section, "{hostname}", "todo.example.com")
+	section = strings.ReplaceAll(section, "{hostnames}", "'todo.example.com'")
 	if !strings.Contains(section, "appcmd.exe") || !strings.Contains(section, "MySite") {
 		t.Fatalf("unexpected site section: %s", section)
 	}
 	if !strings.Contains(section, "443, 8443") || !strings.Contains(section, "todo.example.com") {
 		t.Fatalf("binding info missing: %s", section)
+	}
+}
+
+// 同一 IIS 站点绑定裸域 + www：主机名支持逗号/空白分隔，脚本循环创建所有绑定。
+func TestIISScriptsSupportMultipleHostnames(t *testing.T) {
+	const hosts = "ab.com, www.ab.com"
+	ssh := RenderIISScriptV2WithHostname(`C:\certs\x.pfx`, "pw123", []int{443}, "SiteA", hosts, "ab.com")
+	agent := RenderIISAgentScriptV2(`C:\certs\x.pfx`, "pw123", []int{443}, "SiteA", hosts, "ab.com")
+
+	for name, script := range map[string]string{"ssh": ssh, "agent": agent} {
+		for _, want := range []string{
+			"$hostnames = @('ab.com', 'www.ab.com')",
+			"foreach ($hostname in $hostnames)",
+			"ab.com",
+			"www.ab.com",
+		} {
+			if !strings.Contains(script, want) {
+				t.Errorf("%s script missing %q", name, want)
+			}
+		}
+		if strings.Contains(script, "{hostnames}") {
+			t.Errorf("%s script has unreplaced hostnames placeholder", name)
+		}
 	}
 }
 

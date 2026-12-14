@@ -4,27 +4,12 @@ import { useQuery } from "@tanstack/react-query"
 import { Check, ChevronDown, X } from "lucide-react"
 
 import { api } from "@/lib/api"
+import { parseDomainTokens } from "@/lib/domains"
 import type { DomainLedgerItem } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-/** 与后端一致的域名规范化：小写、去首尾空白、去尾点 */
-function normalize(token: string): string {
-  return token.trim().toLowerCase().replace(/\.$/, "")
-}
-
-/**
- * 解析输入文本为域名 token：逗号/空格分隔，规范化，去重保序。
- * 导出供测试与表单值解析复用。
- */
-export function parseDomainTokens(input: string): string[] {
-  if (!input) return []
-  const out: string[] = []
-  for (const raw of input.split(/[\s,]+/)) {
-    const d = normalize(raw)
-    if (d && !out.includes(d)) out.push(d)
-  }
-  return out
-}
+// 保持既有导出路径（测试与调用方从组件文件导入）
+export { parseDomainTokens } from "@/lib/domains"
 
 interface DomainInputProps {
   /** 域名字符串：多域名模式为逗号/空格分隔；单域名模式为单个域名 */

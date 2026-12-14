@@ -177,6 +177,56 @@ describe("IssueDialog CSR 模式与表单逻辑", () => {
     expect(body.dns_config).toBeUndefined()
   })
 
+  it("勾选「为主域名同时包含 www / 裸域」后，提交体自动补 www", async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    await screen.findByText("签发证书")
+
+    await selectAccount(user, /Let's Encrypt/)
+    await user.type(
+      screen.getByPlaceholderText("example.com, www.example.com"),
+      "example.com",
+    )
+    await user.click(
+      screen.getByRole("checkbox", { name: /为主域名同时包含 www/ }),
+    )
+    await user.click(screen.getByRole("button", { name: "签发" }))
+
+    await waitFor(() => expect(apiMock.post).toHaveBeenCalled())
+    const [, body] = apiMock.post.mock.calls.at(-1) ?? []
+    expect(body.domains).toEqual(["example.com", "www.example.com"])
+  })
+
+  it("initialDomains 预填域名（重新签发入口）", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <IssueDialog open onOpenChange={() => {}} initialDomains="ab.com, www.ab.com" />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByText("签发证书")
+
+    expect(await screen.findByText("ab.com")).toBeInTheDocument()
+    expect(screen.getByText("www.ab.com")).toBeInTheDocument()
+  })
+
+  it("输入通配符时「同时包含 www」不可用（避免生成非法域名）", async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    await screen.findByText("签发证书")
+
+    await selectAccount(user, /Let's Encrypt/)
+    await user.type(
+      screen.getByPlaceholderText("example.com, www.example.com"),
+      "*.example.com{Enter}",
+    )
+    expect(
+      screen.getByRole("checkbox", { name: /为主域名同时包含 www/ }),
+    ).toBeDisabled()
+  })
+
   it("取消勾选某个通知事件后，提交体不包含该事件", async () => {
     const user = userEvent.setup()
     renderDialog()

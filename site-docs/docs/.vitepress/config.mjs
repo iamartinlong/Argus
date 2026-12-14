@@ -25,6 +25,7 @@ export default defineConfig({
           items: [
             { text: "安装与启动", link: "/guide/quickstart" },
             { text: "签发第一张证书", link: "/guide/first-certificate" },
+            { text: "裸域 + www 配置", link: "/guide/domain-www" },
           ],
         },
         {
