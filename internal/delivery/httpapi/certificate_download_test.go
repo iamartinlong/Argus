@@ -209,3 +209,15 @@ func TestDownloadUnsupportedFormats(t *testing.T) {
 		t.Fatalf("bogus format: expected 400, got %d", rec.Code)
 	}
 }
+
+// 验证访问接口：不存在的证书应返回 404（不触发任何网络探测）
+func TestVerifyDomainsUnknownCertificate(t *testing.T) {
+	s := newTestServer(t)
+	s.seedUser("admin", "Adminpass123456", domain.RoleAdmin)
+	token := s.login("admin", "Adminpass123456")
+
+	rec := s.do(http.MethodPost, "/api/v1/certificates/not-exist/verify-domains", nil, token)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d %s", rec.Code, rec.Body.String())
+	}
+}

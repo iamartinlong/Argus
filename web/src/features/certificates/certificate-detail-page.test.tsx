@@ -362,6 +362,83 @@ describe("CertificateDetailPage www / 裸域覆盖提示", () => {
   })
 })
 
+describe("CertificateDetailPage 下载弹窗跳转配置", () => {
+  beforeEach(() => {
+    apiMock.get.mockReset()
+    apiMock.post.mockReset()
+    apiMock.put.mockReset()
+    apiMock.post.mockResolvedValue({ data: { code: 0 } })
+    apiMock.put.mockResolvedValue({ data: { code: 0 } })
+  })
+
+  it("按证书域名生成 Nginx canonical 301 片段", async () => {
+    const user = userEvent.setup()
+    mockCert(
+      certFactory({ primary_domain: "www.ab.com", domains: ["www.ab.com", "ab.com"] }),
+    )
+    renderPage()
+    await screen.findByTitle("www.ab.com")
+
+    await user.click(screen.getByRole("button", { name: "下载" }))
+    expect(await screen.findByText("跳转配置（301）")).toBeInTheDocument()
+    expect(
+      screen.getByText(/return 301 https:\/\/www\.ab\.com\$request_uri/),
+    ).toBeInTheDocument()
+  })
+})
+
+describe("CertificateDetailPage 访问验证", () => {
+  beforeEach(() => {
+    apiMock.get.mockReset()
+    apiMock.post.mockReset()
+    apiMock.put.mockReset()
+    apiMock.post.mockResolvedValue({ data: { code: 0 } })
+    apiMock.put.mockResolvedValue({ data: { code: 0 } })
+  })
+
+  it("展示 TLS / 证书匹配 / 跳转结果", async () => {
+    const user = userEvent.setup()
+    apiMock.post.mockResolvedValue({
+      data: {
+        canonical: "www.ab.com",
+        checks: [
+          {
+            domain: "www.ab.com",
+            url: "https://www.ab.com/",
+            ok: true,
+            status: 200,
+            final_url: "https://www.ab.com/",
+            tls_valid: true,
+            cert_matches: true,
+            redirect_ok: true,
+          },
+          {
+            domain: "ab.com",
+            url: "https://ab.com/",
+            ok: false,
+            status: 200,
+            final_url: "https://ab.com/",
+            tls_valid: true,
+            cert_matches: true,
+            redirect_ok: false,
+            error: "未跳转到 www.ab.com",
+          },
+        ],
+      },
+    })
+    mockCert(
+      certFactory({ primary_domain: "www.ab.com", domains: ["www.ab.com", "ab.com"] }),
+    )
+    renderPage()
+    await screen.findByTitle("www.ab.com")
+
+    await user.click(screen.getByRole("button", { name: "验证访问" }))
+    expect(await screen.findByText("访问验证")).toBeInTheDocument()
+    expect(screen.getByText("未跳转到 www.ab.com")).toBeInTheDocument()
+    expect(screen.getAllByText("通过").length).toBeGreaterThan(0)
+  })
+})
+
 describe("CertificateDetailPage 证书链提示（移动端兼容）", () => {
   beforeEach(() => {
     apiMock.get.mockReset()

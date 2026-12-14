@@ -8,6 +8,13 @@ import { Switch } from "@/components/ui/switch"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -29,6 +36,7 @@ import { RefreshButton } from "@/components/refresh-button"
 import { TableRefreshOverlay } from "@/components/table-refresh-overlay"
 import { useTableRefresh } from "@/hooks/use-table-refresh"
 import { missingWwwAlias } from "@/lib/domains"
+import { generateJumpConfig, redirectableDomains, type JumpServerType } from "@/lib/server-config"
 import { NOTIFICATION_EVENTS, type Certificate, type Order } from "@/lib/types"
 import { CertStatusBadge, OrderStatusBadge } from "./status-badge"
 
@@ -47,6 +55,19 @@ interface DeployRecord {
   created_at: string
 }
 
+interface DomainCheck {
+  domain: string
+  url: string
+  ok: boolean
+  status: number
+  final_url: string
+  tls_valid: boolean
+  cert_matches: boolean
+  not_after?: string
+  redirect_ok: boolean
+  error?: string
+}
+
 export function CertificateDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -55,6 +76,13 @@ export function CertificateDetailPage() {
   const [downloading, setDownloading] = useState<string | null>(null)
   const [caOpen, setCaOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  // 下载弹窗内的跳转配置生成
+  const [configServer, setConfigServer] = useState<JumpServerType>("nginx")
+  const [canonicalOverride, setCanonicalOverride] = useState("")
+  const [configCopied, setConfigCopied] = useState(false)
+  const [verifyOpen, setVerifyOpen] = useState(false)
+  const [verifyChecks, setVerifyChecks] = useState<DomainCheck[]>([])
+  const [verifyCanonical, setVerifyCanonical] = useState("")
   const [targetsOpen, setTargetsOpen] = useState(false)
   const [selectedTargets, setSelectedTargets] = useState<string[]>([])
   const [deployConfirmOpen, setDeployConfirmOpen] = useState(false)
@@ -139,6 +167,21 @@ export function CertificateDetailPage() {
       toast.success(enabled ? "已开启自动续期" : "已关闭自动续期（仍会发送到期提醒）")
       queryClient.invalidateQueries({ queryKey: ["certificate", id] })
       queryClient.invalidateQueries({ queryKey: ["certificates"] })
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  })
+
+  const verifyDomains = useMutation({
+    mutationFn: async () => {
+      const res = await api.post<{ checks: DomainCheck[]; canonical: string }>(
+        `/certificates/${id}/verify-domains`,
+      )
+      return res.data
+    },
+    onSuccess: (data) => {
+      setVerifyChecks(data.checks ?? [])
+      setVerifyCanonical(data.canonical ?? "")
+      setVerifyOpen(true)
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   })
@@ -239,6 +282,14 @@ export function CertificateDetailPage() {
   const suggestedAlias = missingWwwAlias(
     cert.domains?.length ? cert.domains : [cert.primary_domain],
   )
+  const redirectDomains = redirectableDomains(
+    cert.domains?.length ? cert.domains : [cert.primary_domain],
+  )
+  const canonicalOptions = redirectDomains.length > 0 ? redirectDomains : [cert.primary_domain]
+  const canonical = canonicalOptions.includes(canonicalOverride)
+    ? canonicalOverride
+    : canonicalOptions[0]
+  const jumpConfig = generateJumpConfig(configServer, canonicalOptions, canonical)
 
   return (
     <div className="flex flex-col gap-4">
@@ -498,8 +549,21 @@ export function CertificateDetailPage() {
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle className="text-base">部署记录</CardTitle>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => verifyDomains.mutate()}
+            disabled={verifyDomains.isPending}
+          >
+            {verifyDomains.isPending ? (
+              <Loader2 className="mr-1 size-4 animate-spin" />
+            ) : (
+              <Eye className="mr-1 size-4" />
+            )}
+            {verifyDomains.isPending ? "验证中..." : "验证访问"}
+          </Button>
         </CardHeader>
         <CardContent>
           {deployRecords && deployRecords.length > 0 ? (
@@ -600,7 +664,7 @@ export function CertificateDetailPage() {
       </Dialog>
 
       <Dialog open={downloadOpen} onOpenChange={setDownloadOpen}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>下载证书</DialogTitle>
             <DialogDescription>选择服务器类型下载对应格式，含私钥的包需要操作权限。</DialogDescription>
@@ -639,6 +703,62 @@ export function CertificateDetailPage() {
               ))}
             </TableBody>
           </Table>
+
+          <div className="space-y-3 rounded-lg border p-4">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">跳转配置（301）</p>
+              <p className="text-xs text-muted-foreground">
+                证书只保证域名能完成 TLS；裸域 / www 统一跳到 canonical 需要服务器配置。
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                value={configServer}
+                onValueChange={(v) => setConfigServer(v as JumpServerType)}
+              >
+                <SelectTrigger className="w-36">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="nginx">Nginx</SelectItem>
+                  <SelectItem value="apache">Apache</SelectItem>
+                  <SelectItem value="iis">IIS</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={canonical} onValueChange={(v) => setCanonicalOverride(v ?? "")}>
+                <SelectTrigger className="w-56">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {canonicalOptions.map((d) => (
+                    <SelectItem key={d} value={d}>
+                      {d}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(jumpConfig)
+                  setConfigCopied(true)
+                  setTimeout(() => setConfigCopied(false), 1500)
+                  toast.success("已复制配置片段")
+                }}
+              >
+                {configCopied ? (
+                  <Check className="mr-1 size-4 text-green-500" />
+                ) : (
+                  <Copy className="mr-1 size-4" />
+                )}
+                {configCopied ? "已复制" : "复制"}
+              </Button>
+            </div>
+            <pre className="max-h-64 overflow-auto rounded-md border bg-muted/50 p-3 font-mono text-xs whitespace-pre-wrap break-all">
+              {jumpConfig}
+            </pre>
+          </div>
         </DialogContent>
       </Dialog>
 
@@ -785,6 +905,60 @@ export function CertificateDetailPage() {
               {renew.isPending && <Loader2 className="mr-1 size-4 animate-spin" />}
               {renew.isPending ? "续期中..." : "确认续期"}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={verifyOpen} onOpenChange={setVerifyOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>访问验证</DialogTitle>
+            <DialogDescription>
+              从 Argus 服务端请求各域名，检查 TLS、证书匹配与跳转
+              {verifyCanonical ? `（canonical：${verifyCanonical}）` : ""}。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {verifyChecks.length === 0 ? (
+              <p className="text-sm text-muted-foreground">暂无结果</p>
+            ) : (
+              verifyChecks.map((c) => (
+                <div key={c.domain} className="space-y-1 rounded-md border p-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge
+                      variant="outline"
+                      className={
+                        c.ok
+                          ? "bg-green-500/15 text-green-600 dark:text-green-400"
+                          : "bg-red-500/15 text-red-600 dark:text-red-400"
+                      }
+                    >
+                      {c.ok ? "通过" : "失败"}
+                    </Badge>
+                    <span className="font-medium break-all">{c.domain}</span>
+                    <span className="text-muted-foreground">HTTP {c.status || "-"}</span>
+                    <span className="text-muted-foreground">TLS {c.tls_valid ? "✓" : "✗"}</span>
+                    <span className="text-muted-foreground">证书 {c.cert_matches ? "✓" : "✗"}</span>
+                    <span className="text-muted-foreground">跳转 {c.redirect_ok ? "✓" : "✗"}</span>
+                  </div>
+                  {c.final_url && (
+                    <p className="break-all text-xs text-muted-foreground">最终地址：{c.final_url}</p>
+                  )}
+                  {c.error && <p className="break-all text-xs text-destructive">{c.error}</p>}
+                </div>
+              ))
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => verifyDomains.mutate()}
+              disabled={verifyDomains.isPending}
+            >
+              {verifyDomains.isPending && <Loader2 className="mr-1 size-4 animate-spin" />}
+              重新验证
+            </Button>
+            <Button onClick={() => setVerifyOpen(false)}>关闭</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

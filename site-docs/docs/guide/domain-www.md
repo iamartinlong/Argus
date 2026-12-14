@@ -145,6 +145,19 @@ New-WebBinding -Name $site -Protocol https -Port 443 -HostHeader "ab.com" -SslFl
 
 ## 4. 验收
 
+**在 Argus 中一键验证**：证书详情页 →「部署记录」卡片右上角 **验证访问**。
+
+从 Argus 服务端依次请求证书里的域名，检查：
+
+- TLS 是否可信（链完整、未过期）
+- 证书是否匹配域名
+- `ab.com` 等别名是否 301 到 canonical（`https://www.ab.com`）
+- 最终地址与 HTTP 状态
+
+> 内网域名 / 防火墙限制时，Argus 服务端可能探测失败；这属于网络可达性问题，不代表证书错误。
+
+命令行验收：
+
 ```bash
 # 应看到 301 到 canonical
 curl -I http://ab.com

@@ -53,6 +53,7 @@ deploy_target_ids、days_to_expire 等。
 POST /api/v1/certificates/{id}/renew      # body 可选 {dns_config}
 POST /api/v1/certificates/{id}/revoke
 POST /api/v1/certificates/{id}/deploy     # body 可选 {target_ids}
+POST /api/v1/certificates/{id}/verify-domains  # 探测 TLS/证书匹配/canonical 跳转
 ```
 
 ## 更新部署目标绑定

@@ -12,6 +12,7 @@ import (
 	"github.com/iamartinlong/Argus/internal/application"
 	"github.com/iamartinlong/Argus/internal/domain"
 	"github.com/iamartinlong/Argus/internal/infrastructure/certbundle"
+	"github.com/iamartinlong/Argus/internal/infrastructure/domaincheck"
 )
 
 type certResponse struct {
@@ -232,6 +233,7 @@ func (h *CertificateHandler) Routes() chi.Router {
 		r.Put("/{id}/notify-events", h.updateNotifyEvents)
 		r.Put("/{id}/auto-renew", h.updateAutoRenew)
 		r.Post("/{id}/deploy", h.deployCert)
+		r.Post("/{id}/verify-domains", h.verifyDomains)
 		r.Delete("/{id}", h.delete)
 	})
 	return r
@@ -485,6 +487,23 @@ func (h *CertificateHandler) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeOK(w, r, toCertResponseWithDNS(cert, h.dnsAccountsMap(r.Context())))
+}
+
+// verifyDomains 从服务端探测证书域名的 TLS、证书匹配与 canonical 跳转。
+// 由管理员/操作员手动触发，避免部署后自动探测受内网/防火墙影响造成误报。
+func (h *CertificateHandler) verifyDomains(w http.ResponseWriter, r *http.Request) {
+	cert, err := h.certs.Get(r.Context(), chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, r, mapError(err), err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+	defer cancel()
+	checks := domaincheck.Verify(ctx, cert.Domains, cert.PrimaryDomain)
+	writeOK(w, r, map[string]any{
+		"canonical": cert.PrimaryDomain,
+		"checks":    checks,
+	})
 }
 
 func (h *CertificateHandler) orders(w http.ResponseWriter, r *http.Request) {
