@@ -80,4 +80,3 @@ func TestIMNonStandardResponse(t *testing.T) {
 		t.Fatalf("non-standard response should pass: %v", err)
 	}
 }
-

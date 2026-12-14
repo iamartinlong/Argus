@@ -10,7 +10,7 @@ import (
 func decodeData(t *testing.T, rec *httptest.ResponseRecorder, v any) {
 	t.Helper()
 	var env struct {
-		Code any            `json:"code"`
+		Code any             `json:"code"`
 		Data json.RawMessage `json:"data"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
@@ -40,7 +40,7 @@ func decodeErr(t *testing.T, rec *httptest.ResponseRecorder) (string, string) {
 func decodePage(t *testing.T, rec *httptest.ResponseRecorder) json.RawMessage {
 	t.Helper()
 	var env struct {
-		Code any            `json:"code"`
+		Code any             `json:"code"`
 		Data json.RawMessage `json:"data"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {

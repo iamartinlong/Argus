@@ -38,9 +38,9 @@ type subscriber struct {
 // EventBus 轻量进程内事件总线：签发/续期等完成后发布事件，
 // 部署触发器（M4）、通知等通过订阅解耦联动。
 type EventBus struct {
-	mu      sync.RWMutex
-	subs    map[string][]subscriber
-	nextID  int
+	mu     sync.RWMutex
+	subs   map[string][]subscriber
+	nextID int
 }
 
 func NewEventBus() *EventBus {

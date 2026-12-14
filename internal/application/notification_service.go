@@ -86,8 +86,8 @@ func (s *NotificationService) NotifyEvent(ctx context.Context, event domain.Noti
 		return
 	}
 	details := map[string]string{
-		"domain":  cert.PrimaryDomain,
-		"status":  string(cert.Status),
+		"domain": cert.PrimaryDomain,
+		"status": string(cert.Status),
 	}
 	for k, v := range extra {
 		details[k] = v

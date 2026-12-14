@@ -38,13 +38,13 @@ type sshConfig struct {
 	Password   string `json:"password"`    // 可选密码认证
 	CertPath   string `json:"cert_path"`
 	KeyPath    string `json:"key_path"`
-	Hook       string `json:"hook"`      // 部署后命令（模板）
+	Hook       string `json:"hook"`        // 部署后命令（模板）
 	KnownHosts string `json:"known_hosts"` // known_hosts 内容；提供时严格校验主机指纹（防中间人）
 	// Tomcat / IIS 场景
-	PfxPath  string `json:"pfx_path"`  // PFX 落盘路径
-	Bindings []int  `json:"bindings"`  // https 绑定端口（IIS）
-	SiteName string `json:"site_name"` // IIS 站点名（可选）
-	Hostname string `json:"hostname"`  // IIS 主机名（SNI，多站点必填）
+	PfxPath     string `json:"pfx_path"`     // PFX 落盘路径
+	Bindings    []int  `json:"bindings"`     // https 绑定端口（IIS）
+	SiteName    string `json:"site_name"`    // IIS 站点名（可选）
+	Hostname    string `json:"hostname"`     // IIS 主机名（SNI，多站点必填）
 	ServerNames string `json:"server_names"` // Nginx SNI，多域
 
 }

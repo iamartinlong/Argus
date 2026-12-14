@@ -13,7 +13,7 @@ import (
 
 func TestAESGCMRoundtrip(t *testing.T) {
 	for _, key := range []string{
-		"0123456789abcdef0123456789abcdef",                // hex
+		"0123456789abcdef0123456789abcdef",                  // hex
 		base64.StdEncoding.EncodeToString(make([]byte, 32)), // base64
 		strings.Repeat("k", 32),                             // raw
 	} {

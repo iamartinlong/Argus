@@ -12,12 +12,12 @@ import (
 )
 
 type tokenResponse struct {
-	ID         string  `json:"id"`
-	Name       string  `json:"name"`
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
 	Scopes     []string `json:"scopes"`
-	ExpiresAt  *string `json:"expires_at"`
-	LastUsedAt *string `json:"last_used_at"`
-	CreatedAt  string  `json:"created_at"`
+	ExpiresAt  *string  `json:"expires_at"`
+	LastUsedAt *string  `json:"last_used_at"`
+	CreatedAt  string   `json:"created_at"`
 }
 
 func toTokenResponse(t *domain.ApiToken) tokenResponse {
@@ -39,9 +39,9 @@ func toTokenResponse(t *domain.ApiToken) tokenResponse {
 }
 
 type createTokenRequest struct {
-	Name     string   `json:"name"`
-	Scopes   []string `json:"scopes"`
-	TTLDays  int      `json:"ttl_days"` // 0 = 永不过期
+	Name    string   `json:"name"`
+	Scopes  []string `json:"scopes"`
+	TTLDays int      `json:"ttl_days"` // 0 = 永不过期
 }
 
 type createTokenResponse struct {

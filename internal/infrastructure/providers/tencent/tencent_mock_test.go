@@ -42,14 +42,14 @@ func tencentMockServer(t *testing.T, statusCalls *int32) *httptest.Server {
 				writeTencentJSON(w, map[string]any{"Status": 0, "StatusMsg": "审核中"})
 			} else {
 				writeTencentJSON(w, map[string]any{
-					"Status":                 1,
-					"StatusMsg":              "已签发",
-					"CertificatePublicKey":   tcCertPEM,
-					"CertificatePrivateKey":  tcKeyPEM,
-					"Domain":                 "mock.example.com",
-					"SubjectAltName":         []string{"mock.example.com"},
-					"CertBeginTime":          "2026-01-01 00:00:00",
-					"CertEndTime":            "2027-01-01 00:00:00",
+					"Status":                1,
+					"StatusMsg":             "已签发",
+					"CertificatePublicKey":  tcCertPEM,
+					"CertificatePrivateKey": tcKeyPEM,
+					"Domain":                "mock.example.com",
+					"SubjectAltName":        []string{"mock.example.com"},
+					"CertBeginTime":         "2026-01-01 00:00:00",
+					"CertEndTime":           "2027-01-01 00:00:00",
 				})
 			}
 		default:

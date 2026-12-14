@@ -11,13 +11,13 @@ import (
 )
 
 type targetResponse struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Type       string `json:"type"`
-	Enabled    bool   `json:"enabled"`
-	LastStatus string `json:"last_status"`
-	LastError  string `json:"last_error"`
-	CreatedAt  string `json:"created_at"`
+	ID         string         `json:"id"`
+	Name       string         `json:"name"`
+	Type       string         `json:"type"`
+	Enabled    bool           `json:"enabled"`
+	LastStatus string         `json:"last_status"`
+	LastError  string         `json:"last_error"`
+	CreatedAt  string         `json:"created_at"`
 	Config     map[string]any `json:"config,omitempty"`
 }
 

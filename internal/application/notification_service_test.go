@@ -1,8 +1,8 @@
 package application
 
 import (
-	"strings"
 	"context"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -12,10 +12,10 @@ import (
 
 // fakeNotifier 内存通知渠道
 type fakeNotifier struct {
-	mu     sync.Mutex
-	sent   []domain.NotificationMessage
-	fail   bool
-	calls  int
+	mu    sync.Mutex
+	sent  []domain.NotificationMessage
+	fail  bool
+	calls int
 }
 
 func (f *fakeNotifier) Channel() string { return "webhook" }
@@ -123,8 +123,8 @@ func (f *fakeRuleStore) Delete(_ context.Context, id string) error {
 
 // fakeNotifyLogStore 内存通知日志
 type fakeNotifyLogStore struct {
-	mu    sync.Mutex
-	logs  map[string]bool
+	mu   sync.Mutex
+	logs map[string]bool
 }
 
 func newFakeNotifyLogStore() *fakeNotifyLogStore {
@@ -138,7 +138,9 @@ func (f *fakeNotifyLogStore) Append(_ context.Context, log *domain.NotificationL
 	return nil
 }
 
-func (f *fakeNotifyLogStore) DeleteOlderThan(context.Context, time.Time) (int64, error) { return 0, nil }
+func (f *fakeNotifyLogStore) DeleteOlderThan(context.Context, time.Time) (int64, error) {
+	return 0, nil
+}
 
 func (f *fakeNotifyLogStore) HasSent(_ context.Context, certID, ruleID string, daysBefore int) (bool, error) {
 	f.mu.Lock()
@@ -306,7 +308,8 @@ func TestNotifyExpiryDayMismatch(t *testing.T) {
 	}
 }
 
-func TestSendHistoryRecordsSuccessAndFailure(t *testing.T) {	svc, _, rules, _ := newTestNotificationService()
+func TestSendHistoryRecordsSuccessAndFailure(t *testing.T) {
+	svc, _, rules, _ := newTestNotificationService()
 	seedRule(t, rules, domain.EventCertExpiring, []int{7})
 	cert := testCert("history.example.com", time.Now().Add(7*24*time.Hour))
 	svc.NotifyExpiry(context.Background(), cert, 7)

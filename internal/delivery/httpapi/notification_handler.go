@@ -50,7 +50,7 @@ func toRuleResponse(r *domain.NotificationRule) ruleResponse {
 type createRuleRequest struct {
 	Name       string   `json:"name"`
 	Event      string   `json:"event"`
-	Channels   []string `json:"channels"` // 兼容：渠道类型
+	Channels   []string `json:"channels"`    // 兼容：渠道类型
 	ChannelIDs []string `json:"channel_ids"` // 引用通知渠道记录
 	DaysBefore []int    `json:"days_before"`
 	Enabled    *bool    `json:"enabled"`

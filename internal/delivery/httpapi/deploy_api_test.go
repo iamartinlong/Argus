@@ -145,8 +145,8 @@ func TestSSHIISDeployTargetCRUD(t *testing.T) {
 		"config": map[string]any{
 			"scene": "iis",
 			"host":  "10.0.0.6", "user": "Administrator",
-			"pfx_path": `C:\certs\example.pfx`,
-			"bindings": []int{443},
+			"pfx_path":  `C:\certs\example.pfx`,
+			"bindings":  []int{443},
 			"site_name": "Default Web Site",
 		},
 		"enabled": true,

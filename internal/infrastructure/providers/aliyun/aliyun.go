@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	openapi "github.com/alibabacloud-go/darabonba-openapi/v2/client"
 	cas "github.com/alibabacloud-go/cas-20200407/v2/client"
+	openapi "github.com/alibabacloud-go/darabonba-openapi/v2/client"
 	util "github.com/alibabacloud-go/tea-utils/v2/service"
 	"github.com/alibabacloud-go/tea/tea"
 
@@ -118,11 +118,11 @@ func (p *Provider) Issue(ctx context.Context, req providers.IssueRequest) (*prov
 		return nil, fmt.Errorf("阿里云账户需配置联系人信息（邮箱/电话/姓名）")
 	}
 	apply := &cas.CreateCertificateRequestRequest{
-		Domain:      tea.String(req.Domains[0]),
-		Email:       tea.String(cfg.ContactEmail),
-		Phone:       tea.String(cfg.ContactPhone),
-		Username:    tea.String(cfg.ContactName),
-		ProductCode: tea.String(cfg.ProductCode),
+		Domain:       tea.String(req.Domains[0]),
+		Email:        tea.String(cfg.ContactEmail),
+		Phone:        tea.String(cfg.ContactPhone),
+		Username:     tea.String(cfg.ContactName),
+		ProductCode:  tea.String(cfg.ProductCode),
 		ValidateType: tea.String("DNS"),
 	}
 	applyResp, err := client.CreateCertificateRequestWithOptions(apply, &util.RuntimeOptions{})

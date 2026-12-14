@@ -16,7 +16,7 @@ type createUserRequest struct {
 }
 
 type updateUserRequest struct {
-	Role   domain.Role      `json:"role"`
+	Role   domain.Role       `json:"role"`
 	Status domain.UserStatus `json:"status"`
 }
 

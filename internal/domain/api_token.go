@@ -16,10 +16,10 @@ type ApiToken struct {
 
 // Scope 常量
 const (
-	ScopeAll   = "all" // 继承用户角色全部权限
-	ScopeRead  = "read"
-	ScopeCertRead  = "certificates:read"
-	ScopeCertWrite = "certificates:write"
+	ScopeAll          = "all" // 继承用户角色全部权限
+	ScopeRead         = "read"
+	ScopeCertRead     = "certificates:read"
+	ScopeCertWrite    = "certificates:write"
 	ScopeAccountRead  = "accounts:read"
 	ScopeAccountWrite = "accounts:write"
 	ScopeDeployRead   = "deploy:read"

@@ -54,7 +54,7 @@ type createAccountRequest struct {
 }
 
 type AccountHandler struct {
-	accounts *application.ProviderAccountService
+	accounts  *application.ProviderAccountService
 	providers []string
 }
 

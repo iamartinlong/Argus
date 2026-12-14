@@ -143,7 +143,8 @@ func sameOrigin(r *http.Request) bool {
 }
 
 // refreshTokenFromRequest: 优先 cookie，兼容 Authorization 头携带
-func (h *AuthHandler) refreshTokenFromRequest(r *http.Request) (string, error) {	if c, err := r.Cookie(refreshCookieName); err == nil && c.Value != "" {
+func (h *AuthHandler) refreshTokenFromRequest(r *http.Request) (string, error) {
+	if c, err := r.Cookie(refreshCookieName); err == nil && c.Value != "" {
 		raw, err := base64.RawURLEncoding.DecodeString(c.Value)
 		if err != nil {
 			return "", err

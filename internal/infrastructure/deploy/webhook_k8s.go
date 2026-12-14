@@ -103,11 +103,11 @@ func (K8s) Type() string { return "k8s" }
 func (K8s) IsAsync() bool { return false }
 
 type k8sConfig struct {
-	Kubeconfig       string `json:"kubeconfig"`        // 可选，kubectl --kubeconfig
-	Namespace        string `json:"namespace"`
-	SecretName       string `json:"secret_name"`
-	CertKeyInSecret  string `json:"cert_key"`          // Secret 中证书字段名（默认 tls.crt）
-	KeyKeyInSecret   string `json:"private_key"`       // Secret 中私钥字段名（默认 tls.key）
+	Kubeconfig        string `json:"kubeconfig"` // 可选，kubectl --kubeconfig
+	Namespace         string `json:"namespace"`
+	SecretName        string `json:"secret_name"`
+	CertKeyInSecret   string `json:"cert_key"`           // Secret 中证书字段名（默认 tls.crt）
+	KeyKeyInSecret    string `json:"private_key"`        // Secret 中私钥字段名（默认 tls.key）
 	RolloutDeployment string `json:"rollout_deployment"` // 可选，部署后滚动重启
 }
 

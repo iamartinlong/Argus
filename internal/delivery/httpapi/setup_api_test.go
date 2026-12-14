@@ -96,8 +96,8 @@ func TestSetupInitWeakPassword(t *testing.T) {
 	withCleanSetupEnv(t)
 	s := newTestServer(t)
 	rec := s.do(http.MethodPost, "/api/v1/setup/init", map[string]any{
-		"jwt_secret": "test-jwt-secret-0123456789abcdef0123456789",
-		"master_key": "test-master-key-0123456789abcdef0123456789",
+		"jwt_secret":     "test-jwt-secret-0123456789abcdef0123456789",
+		"master_key":     "test-master-key-0123456789abcdef0123456789",
 		"admin_username": "admin", "admin_password": "weak",
 	}, "")
 	if rec.Code != http.StatusBadRequest {

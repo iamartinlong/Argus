@@ -3,8 +3,8 @@ package application
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"fmt"
+	"strings"
 
 	"github.com/iamartinlong/Argus/internal/domain"
 )
@@ -347,4 +347,3 @@ func (s *ChannelService) BackfillLegacyRuleChannelIDs(ctx context.Context) (int,
 	}
 	return updated, nil
 }
-

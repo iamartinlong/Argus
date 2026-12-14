@@ -61,10 +61,10 @@ func NewAuthService(
 }
 
 type LoginResult struct {
-	AccessToken       string
-	User              *domain.User
-	Refresh           *domain.RefreshSession
-	RawToken          string // 仅此一次返回给调用方写入 cookie
+	AccessToken        string
+	User               *domain.User
+	Refresh            *domain.RefreshSession
+	RawToken           string // 仅此一次返回给调用方写入 cookie
 	MustChangePassword bool
 }
 

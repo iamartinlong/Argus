@@ -15,9 +15,9 @@ import (
 
 // Runner 定时任务执行器：记录任务日志 + cron 调度
 type Runner struct {
-	cron    *cron.Cron
-	tasks   domain.TaskLogStore
-	clock   application.Clock
+	cron  *cron.Cron
+	tasks domain.TaskLogStore
+	clock application.Clock
 }
 
 func NewRunner(tasks domain.TaskLogStore, clock application.Clock) *Runner {

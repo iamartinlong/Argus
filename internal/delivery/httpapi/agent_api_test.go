@@ -273,7 +273,8 @@ func TestAgentUpgradeSHA256Pinned(t *testing.T) {
 	}
 }
 
-func TestAgentUpgradeFlow(t *testing.T) {	s := newTestServer(t)
+func TestAgentUpgradeFlow(t *testing.T) {
+	s := newTestServer(t)
 	s.seedUser("admin", "Adminpass123456", domain.RoleAdmin)
 	adminToken := s.login("admin", "Adminpass123456")
 
@@ -433,7 +434,7 @@ func TestAgentTaskHistoryAndBatchUpgrade(t *testing.T) {
 	}
 	over := make([]string, 51)
 	for i := range over {
-		over[i] = string(rune('a' + i%26)) + string(rune('0'+i/10)) + string(rune('0'+i%10))
+		over[i] = string(rune('a'+i%26)) + string(rune('0'+i/10)) + string(rune('0'+i%10))
 	}
 	rec = s.do(http.MethodPost, "/api/v1/agents/batch-upgrade", map[string]any{
 		"ids": over, "version": "9.9.9",

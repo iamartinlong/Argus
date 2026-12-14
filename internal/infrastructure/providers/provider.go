@@ -25,9 +25,9 @@ type CertificateProvider interface {
 }
 
 type ValidateRequest struct {
-	Account      *domain.ProviderAccount
-	Domains      []string
-	DNSConfig    map[string]string
+	Account   *domain.ProviderAccount
+	Domains   []string
+	DNSConfig map[string]string
 }
 
 type IssueRequest struct {
@@ -45,12 +45,12 @@ type IssueRequest struct {
 }
 
 type RenewRequest struct {
-	Account         *domain.ProviderAccount
-	Domains         []string
-	Verification    domain.VerificationType
-	DNSConfig       map[string]string
-	CertificatePEM  string // 旧证书（lego Renew 需要解析）
-	PrivateKeyPEM   string
+	Account        *domain.ProviderAccount
+	Domains        []string
+	Verification   domain.VerificationType
+	DNSConfig      map[string]string
+	CertificatePEM string // 旧证书（lego Renew 需要解析）
+	PrivateKeyPEM  string
 }
 
 type RevokeRequest struct {

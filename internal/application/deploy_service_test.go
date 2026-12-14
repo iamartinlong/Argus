@@ -14,12 +14,12 @@ import (
 
 // fakeDeployAdapter 内存部署通道
 type fakeDeployAdapter struct {
-	name      string
-	mu        sync.Mutex
-	deploys   int
-	fail      bool
-	configs   []map[string]any
-	payloads  []deploy.Payload
+	name     string
+	mu       sync.Mutex
+	deploys  int
+	fail     bool
+	configs  []map[string]any
+	payloads []deploy.Payload
 }
 
 func (f *fakeDeployAdapter) Type() string { return f.name }

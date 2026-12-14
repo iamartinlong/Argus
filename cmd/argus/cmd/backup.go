@@ -131,9 +131,9 @@ var backupCmd = &cobra.Command{
 		zw := zip.NewWriter(f)
 		// manifest
 		manifest := map[string]string{
-			"app":         "argus",
-			"version":     version,
-			"driver":      "sqlite",
+			"app":          "argus",
+			"version":      version,
+			"driver":       "sqlite",
 			"backed_up_at": time.Now().UTC().Format(time.RFC3339),
 		}
 		mw, err := zw.Create("manifest.json")

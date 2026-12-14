@@ -49,7 +49,7 @@ func NewDeployService(
 	s := &DeployService{
 		targets: targets, records: records, certs: certs, audit: audit,
 		adapters: adapters, cryptor: cryptor, clock: clock, bus: bus,
-	}	// 自动部署：签发/续期成功后推送至绑定目标
+	} // 自动部署：签发/续期成功后推送至绑定目标
 	if bus != nil {
 		bus.Subscribe(EventCertificateIssued, s.onCertificateEvent)
 		bus.Subscribe(EventCertificateRenewed, s.onCertificateEvent)
@@ -75,10 +75,10 @@ func (s *DeployService) onCertificateEvent(e Event) {
 }
 
 type DeployTargetInput struct {
-	Name      string
-	Type      domain.DeployTargetType
-	Config    map[string]any // 目标配置（凭据由 service 加密存储）
-	Enabled   bool
+	Name    string
+	Type    domain.DeployTargetType
+	Config  map[string]any // 目标配置（凭据由 service 加密存储）
+	Enabled bool
 }
 
 func (s *DeployService) CreateTarget(ctx context.Context, input DeployTargetInput) (*domain.DeployTarget, error) {

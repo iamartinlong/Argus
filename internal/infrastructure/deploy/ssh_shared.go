@@ -177,7 +177,7 @@ func sshRemoveRemote(client *ssh.Client, remotePath string) error {
 }
 
 // sshCmdTimeout 远程命令执行超时：到时强制关闭 session，避免远端 hook 挂起
-//导致部署记录永久停在 running、该证书后续部署被拒绝。
+// 导致部署记录永久停在 running、该证书后续部署被拒绝。
 const sshCmdTimeout = 120 * time.Second
 
 // sshRunRemote 执行远程命令（Windows 用 powershell，其余 sh -c），带超时兜底

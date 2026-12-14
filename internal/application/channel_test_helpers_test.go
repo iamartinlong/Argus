@@ -138,4 +138,3 @@ func seedChannel(t *testing.T, svc *ChannelService, name string, channelType dom
 }
 
 func boolPtr(b bool) *bool { return &b }
-

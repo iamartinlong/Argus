@@ -18,11 +18,11 @@ const (
 type DeployScene string
 
 const (
-	SceneGeneric  DeployScene = "generic"  // 通用：写文件 + 自定义 hook
-	SceneNginx    DeployScene = "nginx"    // Nginx：PEM/Key + reload 模板
-	SceneApache   DeployScene = "apache"   // Apache：PEM/Key + reload 模板
-	SceneTomcat   DeployScene = "tomcat"   // Tomcat：PFX 推送 + 可选 hook
-	SceneIIS      DeployScene = "iis"      // Windows IIS：PFX + 导入 + https 绑定
+	SceneGeneric DeployScene = "generic" // 通用：写文件 + 自定义 hook
+	SceneNginx   DeployScene = "nginx"   // Nginx：PEM/Key + reload 模板
+	SceneApache  DeployScene = "apache"  // Apache：PEM/Key + reload 模板
+	SceneTomcat  DeployScene = "tomcat"  // Tomcat：PFX 推送 + 可选 hook
+	SceneIIS     DeployScene = "iis"     // Windows IIS：PFX + 导入 + https 绑定
 )
 
 func (s DeployScene) Valid() bool {
@@ -62,13 +62,13 @@ const (
 )
 
 type DeployRecord struct {
-	ID           string
-	TargetID     string
+	ID            string
+	TargetID      string
 	CertificateID string
-	Status       DeployRecordStatus
-	Checksum     string // 部署内容 SHA256
-	Message      string
-	Retries      int
-	DeployedAt   *time.Time
-	CreatedAt    time.Time
+	Status        DeployRecordStatus
+	Checksum      string // 部署内容 SHA256
+	Message       string
+	Retries       int
+	DeployedAt    *time.Time
+	CreatedAt     time.Time
 }

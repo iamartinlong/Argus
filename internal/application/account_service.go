@@ -157,7 +157,7 @@ type UpdateAccountInput struct {
 	DirectoryURL string
 	Contact      string
 	EABKID       string
-	EABHMACKey   string // 留空表示不修改
+	EABHMACKey   string            // 留空表示不修改
 	Credentials  map[string]string // 为 nil 表示不修改
 	Status       string
 }

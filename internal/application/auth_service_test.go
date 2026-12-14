@@ -13,8 +13,8 @@ import (
 )
 
 type fakeUserStore struct {
-	mu    sync.Mutex
-	users map[string]*domain.User
+	mu     sync.Mutex
+	users  map[string]*domain.User
 	byName map[string]*domain.User
 }
 

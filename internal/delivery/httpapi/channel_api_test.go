@@ -141,7 +141,9 @@ func TestChannelEditUpdatesConfig(t *testing.T) {
 		"name": "c", "type": "webhook", "enabled": true,
 		"config": map[string]any{"url": "https://a.example.com/hook", "secret": "s1"},
 	}, admin)
-	var created struct{ ID string `json:"id"` }
+	var created struct {
+		ID string `json:"id"`
+	}
 	decodeData(t, rec, &created)
 
 	// 编辑：仅改 url（B）
@@ -193,7 +195,9 @@ func TestChannelDetailReturnsMaskedConfig(t *testing.T) {
 		"name": "detail", "type": "webhook", "enabled": true,
 		"config": map[string]any{"url": "https://x.example.com/hook", "secret": "super-secret"},
 	}, admin)
-	var created struct{ ID string `json:"id"` }
+	var created struct {
+		ID string `json:"id"`
+	}
 	decodeData(t, rec, &created)
 
 	// 详情：config 回传，url 保留、secret 置空

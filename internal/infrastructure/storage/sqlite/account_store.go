@@ -14,7 +14,9 @@ type ProviderAccountStore struct {
 	db dbexec.SQLDB
 }
 
-func NewProviderAccountStore(db dbexec.SQLDB) *ProviderAccountStore { return &ProviderAccountStore{db: db} }
+func NewProviderAccountStore(db dbexec.SQLDB) *ProviderAccountStore {
+	return &ProviderAccountStore{db: db}
+}
 
 const accountColumns = `id, provider, name, directory_url, contact, eab_kid, eab_hmac_enc,
     credentials_enc, status, last_error, created_at, updated_at`

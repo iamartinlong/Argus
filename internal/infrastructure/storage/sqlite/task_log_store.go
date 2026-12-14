@@ -13,7 +13,9 @@ type NotificationLogStore struct {
 	db dbexec.SQLDB
 }
 
-func NewNotificationLogStore(db dbexec.SQLDB) *NotificationLogStore { return &NotificationLogStore{db: db} }
+func NewNotificationLogStore(db dbexec.SQLDB) *NotificationLogStore {
+	return &NotificationLogStore{db: db}
+}
 
 func (s *NotificationLogStore) Append(ctx context.Context, log *domain.NotificationLog) error {
 	_, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO notification_logs

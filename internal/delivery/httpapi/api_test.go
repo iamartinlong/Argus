@@ -14,11 +14,11 @@ import (
 
 	"github.com/iamartinlong/Argus/internal/application"
 	"github.com/iamartinlong/Argus/internal/config"
+	"github.com/iamartinlong/Argus/internal/domain"
 	appcrypto "github.com/iamartinlong/Argus/internal/infrastructure/crypto"
 	"github.com/iamartinlong/Argus/internal/infrastructure/deploy"
 	"github.com/iamartinlong/Argus/internal/infrastructure/notify"
 	"github.com/iamartinlong/Argus/internal/infrastructure/storage/sqlite"
-	"github.com/iamartinlong/Argus/internal/domain"
 )
 
 type testServer struct {
@@ -98,20 +98,20 @@ func newTestServer(t *testing.T) *testServer {
 		AccountService:      accountSvc,
 		DnsAccountService:   application.NewDnsProviderAccountService(sqlite.NewDnsProviderAccountStore(db), certStore, auditStore, aes, application.RealClock{}),
 		DomainService:       application.NewDomainService(domainStore, certStore, auditStore, application.RealClock{}),
-		NotificationService: notifySvc,		ChannelService:      channelSvc,
-		DeployRecords:       sqlite.NewDeployRecordStore(db),
-		SendLogs:            sqlite.NewNotificationSendLogStore(db),
-		Agents:              sqlite.NewAgentStore(db),
-		DeployService:       deploySvc,
-		ApiTokens:           tokenSvc,
-		AgentService:        agentSvc,
-		ContactService:      application.NewContactService(sqlite.NewContactStore(db), auditStore, application.RealClock{}),
-		Cryptor:             aes,
-		JWT:                 jwtSvc,
-		ProviderNames:       []string{"acme"},
-		AccessTTL:           accessTTL,
-		RefreshTTL:          refreshTTL,
-		AppVersion:          "1.2.3-test",
+		NotificationService: notifySvc, ChannelService: channelSvc,
+		DeployRecords:  sqlite.NewDeployRecordStore(db),
+		SendLogs:       sqlite.NewNotificationSendLogStore(db),
+		Agents:         sqlite.NewAgentStore(db),
+		DeployService:  deploySvc,
+		ApiTokens:      tokenSvc,
+		AgentService:   agentSvc,
+		ContactService: application.NewContactService(sqlite.NewContactStore(db), auditStore, application.RealClock{}),
+		Cryptor:        aes,
+		JWT:            jwtSvc,
+		ProviderNames:  []string{"acme"},
+		AccessTTL:      accessTTL,
+		RefreshTTL:     refreshTTL,
+		AppVersion:     "1.2.3-test",
 	})
 	return &testServer{t: t, handler: handler, db: db, userStore: userStore}
 }

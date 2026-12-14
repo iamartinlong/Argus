@@ -15,7 +15,9 @@ type NotificationRuleStore struct {
 	db dbexec.SQLDB
 }
 
-func NewNotificationRuleStore(db dbexec.SQLDB) *NotificationRuleStore { return &NotificationRuleStore{db: db} }
+func NewNotificationRuleStore(db dbexec.SQLDB) *NotificationRuleStore {
+	return &NotificationRuleStore{db: db}
+}
 
 const ruleColumns = `id, name, event, channels, days_before, channel_ids, enabled, created_at, updated_at`
 

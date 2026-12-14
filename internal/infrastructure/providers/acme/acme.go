@@ -76,9 +76,9 @@ func (p *Provider) Name() string { return Name }
 
 // acmeUser 实现 lego 的 User 接口
 type acmeUser struct {
-	email        string
-	reg          *registration.Resource
-	privateKey   *ecdsa.PrivateKey
+	email      string
+	reg        *registration.Resource
+	privateKey *ecdsa.PrivateKey
 }
 
 func (u *acmeUser) GetEmail() string                        { return u.email }
@@ -86,7 +86,7 @@ func (u *acmeUser) GetRegistration() *registration.Resource { return u.reg }
 func (u *acmeUser) GetPrivateKey() crypto.PrivateKey        { return u.privateKey }
 
 type storedAccount struct {
-	PrivateKeyPEM string                  `json:"private_key_pem"`
+	PrivateKeyPEM string                 `json:"private_key_pem"`
 	Registration  *registration.Resource `json:"registration"`
 }
 

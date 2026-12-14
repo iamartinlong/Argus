@@ -6,7 +6,7 @@ import "time"
 type NotificationEvent string
 
 const (
-	EventCertExpiring  NotificationEvent = "cert_expiring"  // 到期前 N 天
+	EventCertExpiring  NotificationEvent = "cert_expiring" // 到期前 N 天
 	EventRenewSuccess  NotificationEvent = "renew_success"
 	EventRenewFailed   NotificationEvent = "renew_failed"
 	EventIssueSuccess  NotificationEvent = "issue_success"
@@ -27,11 +27,11 @@ func (e NotificationEvent) Valid() bool {
 type NotificationChannel string
 
 const (
-	ChannelSMTP      NotificationChannel = "smtp"
-	ChannelWebhook   NotificationChannel = "webhook"
-	ChannelWeCom     NotificationChannel = "wecom"     // 企业微信机器人
-	ChannelDingTalk  NotificationChannel = "dingtalk"  // 钉钉机器人
-	ChannelFeishu    NotificationChannel = "feishu"    // 飞书机器人
+	ChannelSMTP     NotificationChannel = "smtp"
+	ChannelWebhook  NotificationChannel = "webhook"
+	ChannelWeCom    NotificationChannel = "wecom"    // 企业微信机器人
+	ChannelDingTalk NotificationChannel = "dingtalk" // 钉钉机器人
+	ChannelFeishu   NotificationChannel = "feishu"   // 飞书机器人
 )
 
 func (c NotificationChannel) Valid() bool {
@@ -48,7 +48,7 @@ type NotificationRule struct {
 	Event      NotificationEvent
 	Channels   []NotificationChannel // 兼容旧字段：类型名（回填迁移后可弃用）
 	ChannelIDs []string              // 引用 notification_channels（界面配置渠道）
-	DaysBefore []int // 到期提醒提前天数（仅 cert_expiring 使用）
+	DaysBefore []int                 // 到期提醒提前天数（仅 cert_expiring 使用）
 	Enabled    bool
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
@@ -125,17 +125,17 @@ type TaskLog struct {
 
 // ScanSummary 扫描任务结构化摘要（task_logs.summary 聚合视图）
 type ScanSummary struct {
-	Scanned         int          `json:"scanned"`
+	Scanned         int            `json:"scanned"`
 	Expiring        []ExpiringInfo `json:"expiring,omitempty"`
-	RenewTriggered  int          `json:"renew_triggered"`
-	RenewSuccess    []string     `json:"renew_success,omitempty"`
-	RenewFailed     []RenewFail  `json:"renew_failed,omitempty"`
-	RenewSkipped    []SkippedInfo `json:"renew_skipped,omitempty"`
-	NotifySent      int          `json:"notify_sent"`
-	DeployRetried   int          `json:"deploy_retried"`
-	DeployRetriedOk int          `json:"deploy_retried_ok"`
-	AgentCleaned    int          `json:"agent_cleaned"`
-	DurationMs      int64        `json:"duration_ms"`
+	RenewTriggered  int            `json:"renew_triggered"`
+	RenewSuccess    []string       `json:"renew_success,omitempty"`
+	RenewFailed     []RenewFail    `json:"renew_failed,omitempty"`
+	RenewSkipped    []SkippedInfo  `json:"renew_skipped,omitempty"`
+	NotifySent      int            `json:"notify_sent"`
+	DeployRetried   int            `json:"deploy_retried"`
+	DeployRetriedOk int            `json:"deploy_retried_ok"`
+	AgentCleaned    int            `json:"agent_cleaned"`
+	DurationMs      int64          `json:"duration_ms"`
 }
 
 type ExpiringInfo struct {

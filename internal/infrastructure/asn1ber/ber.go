@@ -26,8 +26,8 @@ const (
 	tagNumber   = 0x1F
 
 	// 特殊 tag
-	tagEOC          = 0x00 // end-of-contents（与 length 0 组成 00 00 终结符）
-	tagHighNumber   = 0x1F // tag number >= 31 的 High-tag-number form
+	tagEOC           = 0x00 // end-of-contents（与 length 0 组成 00 00 终结符）
+	tagHighNumber    = 0x1F // tag number >= 31 的 High-tag-number form
 	lengthIndefinite = 0x80
 )
 
@@ -239,7 +239,7 @@ func (t tlv) encode(out []byte, embedded, pfxMode bool) []byte {
 }
 
 // effectiveTag 规范化后应输出的 tag：constructed string 拍平时改为 primitive
-//（0x24→0x04、0x23→0x03；constructed OCTET/BIT STRING 是 BER 专有，DER 不允许）。
+// （0x24→0x04、0x23→0x03；constructed OCTET/BIT STRING 是 BER 专有，DER 不允许）。
 func (t tlv) effectiveTag() byte {
 	if isConstructedString(t.tag) {
 		return t.tag &^ constructed

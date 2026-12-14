@@ -31,7 +31,9 @@ func TestBatchRenewAndDeploy(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create target: %d %s", rec.Code, rec.Body.String())
 	}
-	var target struct{ ID string `json:"id"` }
+	var target struct {
+		ID string `json:"id"`
+	}
 	decodeData(t, rec, &target)
 
 	// 批量续期（fake provider 不支持续期 → 全部计入 failed，验证失败收集）
@@ -53,10 +55,10 @@ func TestBatchRenewAndDeploy(t *testing.T) {
 	// 证书绑定目标：通过 import API 重建（带 deploy_target_ids）
 	for _, domain := range []string{"batch1.example.com", "batch2.example.com"} {
 		rec = s.do(http.MethodPost, "/api/v1/certificates/import", map[string]any{
-			"domains":          []string{domain},
-			"certificate":      generateTestCert(t, domain),
-			"private_key":      testPrivKeyPEM,
-			"verification":     "dns01",
+			"domains":           []string{domain},
+			"certificate":       generateTestCert(t, domain),
+			"private_key":       testPrivKeyPEM,
+			"verification":      "dns01",
 			"deploy_target_ids": []string{target.ID},
 		}, adminToken)
 		if rec.Code != http.StatusCreated {

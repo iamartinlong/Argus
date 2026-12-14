@@ -41,11 +41,11 @@ const (
 
 // AgentTask 下发给 agent 的部署任务
 type AgentTask struct {
-	ID              string
-	AgentID         string
-	CertificateID   string
+	ID                string
+	AgentID           string
+	CertificateID     string
 	CertificateDomain string // 快照：创建时的 primary_domain
-	TargetID        string // 来源部署目标（deploy_targets.id）
+	TargetID          string // 来源部署目标（deploy_targets.id）
 	// 部署参数（由中心端在拉取时动态组装，不落库）
 	Status     AgentTaskStatus
 	Checksum   string

@@ -100,8 +100,8 @@ func (f *fakeAgentStore) MarkStaleOffline(_ context.Context, cutoff time.Time) (
 
 // fakeAgentTaskStore 内存任务存储
 type fakeAgentTaskStore struct {
-	mu     sync.Mutex
-	tasks  []*domain.AgentTask
+	mu    sync.Mutex
+	tasks []*domain.AgentTask
 }
 
 func newFakeAgentTaskStore() *fakeAgentTaskStore {
@@ -705,4 +705,3 @@ func TestReconcileStaleAgentTasksLinksDeployRecord(t *testing.T) {
 		t.Fatalf("unrelated record should stay running, got %s", rec2.Status)
 	}
 }
-

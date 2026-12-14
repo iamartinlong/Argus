@@ -24,8 +24,8 @@ func TestWebhookChannel(t *testing.T) {
 
 	hook := NewWebhook(server.URL, "secret-key")
 	if err := hook.Send(domain.NotificationMessage{
-		Title: "证书即将到期：example.com",
-		Body:  "7 天后到期",
+		Title:   "证书即将到期：example.com",
+		Body:    "7 天后到期",
 		Details: map[string]string{"domain": "example.com", "days_left": "7"},
 	}); err != nil {
 		t.Fatalf("webhook send: %v", err)
