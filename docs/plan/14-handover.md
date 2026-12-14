@@ -1,16 +1,16 @@
 # 14 交接文档（Handover）
 
-> 最后更新：2026-12-14（v1.10.0 发布后）
+> 最后更新：2026-12-14（v1.11.0 发布后）
 > 适用范围：Argus 单仓库全栈（Go 后端 + React 前端 + 文档站 + CI/CD）
 
 ## 1. 当前状态
 
 | 项 | 状态 |
 |---|---|
-| 当前版本 | **v1.10.0**（已发布，2026-12-14） |
-| 最近发布内容 | **v1.10.0**：域名台账 canonical 标记；签发/续期自动带出 www/裸域别名（迁移 id=21）。v1.9.0：跳转配置生成 + 访问验证。v1.8.0：裸域 + www 一体化（签发自动补全 / 详情提示 / IIS 多主机名 / 指南）。v1.7.3：详情页横向溢出。v1.7.2：IIS 中间证书 + AIA 补链。v1.7.1：Apache 链修复 + `chain_count`。v1.7.0：自动续期开关 + resources/prompts |
-| 最近版本线 | v1.4.0（MCP stdio）→ v1.5.0（MCP HTTP + 审计归属）→ v1.5.1（PFX legacy）→ v1.6.0（DNS 提供商 + IIS 名称列）→ v1.7.0（自动续期开关 + resources/prompts）→ v1.7.1（Apache 链修复）→ v1.7.2（IIS 中间证书存储 + 自动补链）→ v1.7.3（详情页横向溢出）→ v1.8.0（裸域 + www 一体化）→ v1.9.0（跳转配置 + 访问验证）→ **v1.10.0**（台账 canonical 自动别名） |
-| 仓库同步 | GitHub `iamartinlong/Argus`（主）+ 内网 gitea（`origin`，main + tag 同步；当前 `main`/`origin/main` 均为 `ccecfc3`，v1.10.0 已双端发布） |
+| 当前版本 | **v1.11.0**（已发布，2026-12-14） |
+| 最近发布内容 | **v1.11.0**：IIS/Tomcat 下载包附加 `import.ps1`（PFX + 中间证书 + FriendlyName，T14 低风险方案）。v1.10.0：域名台账 canonical 自动别名。v1.9.0：跳转配置 + 访问验证。v1.8.0：裸域 + www 一体化。v1.7.3：详情页横向溢出。v1.7.2：IIS 中间证书 + AIA 补链。v1.7.1：Apache 链修复 + `chain_count`。v1.7.0：自动续期开关 + resources/prompts |
+| 最近版本线 | v1.4.0（MCP stdio）→ v1.5.0（MCP HTTP + 审计归属）→ v1.5.1（PFX legacy）→ v1.6.0（DNS 提供商 + IIS 名称列）→ v1.7.0（自动续期开关 + resources/prompts）→ v1.7.1（Apache 链修复）→ v1.7.2（IIS 中间证书存储 + 自动补链）→ v1.7.3（详情页横向溢出）→ v1.8.0（裸域 + www 一体化）→ v1.9.0（跳转配置 + 访问验证）→ v1.10.0（台账 canonical 自动别名）→ **v1.11.0**（IIS 导入脚本） |
+| 仓库同步 | GitHub `iamartinlong/Argus`（主）+ 内网 gitea（`origin`，main + tag 同步；当前 `main`/`origin/main` 均为 `3e37b30`，v1.11.0 已双端发布） |
 | CI | 4 job（Go vet+test / Web typecheck+build / Cross-build / Docs Pages）+ Release（tag 触发，6 平台 zip + SHA256SUMS） |
 | 未发布改动 | 无（CHANGELOG 无 `[未发布]` 段） |
 | 测试 | **Go 428 个用例 + 前端 126 个全绿**；Go 函数级覆盖率 48.9%（2026-12-14 统计） |
@@ -370,13 +370,35 @@ Go 422（新增 IIS 多主机名脚本用例）；`tsc` / vitest / go test / e2e
 **注意**：canonical 标记只影响 Argus 发起的签发/续期 SAN；证书只保证 TLS，
 www/裸域的 301 跳转仍需按 v1.9.0 的下载中心片段配置服务器。
 
+### 2.20 IIS/Tomcat 下载包 import.ps1（v1.11.0，`9df8c07` / `3e37b30` + tag）
+
+**T14 低风险方案**：不改 PFX DER 注入 friendlyName（风险中高），改为在
+IIS/Tomcat 下载 zip 中附带 `import.ps1`。
+
+脚本行为（管理员 PowerShell）：
+
+1. 读取同目录 `password.txt`，`Import-PfxCertificate` 导入 `cert.pfx` 到 `LocalMachine\My`
+2. `Get-PfxData` 读取 `OtherCertificates`，非根中间证书写入 `LocalMachine\CA`
+   （兼容旧版 Windows 只放「个人」存储的行为）
+3. 从 Subject 提取 CN 写为 `FriendlyName`（IIS「服务器证书」名称列）
+4. 输出 thumbprint / FriendlyName / 下一步绑定提示
+
+交付：
+
+- `certbundle` 的 iis/tomcat 包新增 `import.ps1`（已转 CRLF，PowerShell 直接运行）
+- 文档：IIS 部署目标「名称列」章节、证书下载说明
+- 测试：PFX 格式断言脚本存在且含关键语句；HTTP 下载断言 3 个文件；
+  本机 PowerShell Parser 校验 0 语法错误；全量 Go / e2e / docs build / CI 全绿
+
+**发版**：v1.11.0（2026-12-14）。
+
 ## 3. 待办（TODO）
 
 ### P1 — 近期
 
 | # | 事项 | 说明 | 负责方 |
 |---|---|---|---|
-| T1 | **生产环境升级 v1.10.0 并启用 MCP HTTP** | 两步：①升级二进制（先 `argus backup`）；②`config.yaml` 加 `mcp.enabled: true` 并重启。v1.10.0 已包含 `/mcp`、resources/prompts、自动续期开关、PFX legacy、Apache/IIS 证书链修复、详情页溢出修复、裸域 + www 一体化、跳转配置与访问验证、台账 canonical 自动别名 | 用户侧操作 |
+| T1 | **生产环境升级 v1.11.0 并启用 MCP HTTP** | 两步：①升级二进制（先 `argus backup`）；②`config.yaml` 加 `mcp.enabled: true` 并重启。v1.11.0 已包含 `/mcp`、resources/prompts、自动续期开关、PFX legacy、Apache/IIS 证书链修复、详情页溢出修复、裸域 + www 一体化、跳转配置与访问验证、台账 canonical 自动别名、IIS 导入脚本 | 用户侧操作 |
 | T2 | **M2 收尾** | HTTP 传输（`f238da3` + `caff1f6`）与 **resources/prompts（v1.7.0，T12）** 均已完成并实测。剩余仅 **OAuth 评估**（多用户各自登录授权，替代共享 token；当前 API Token 已够用，建议不做）。DNS rebinding 已由 SDK 默认防护 + 标准库跨源防护解决 | 待排期 |
 | T3 | ~~清理本地开发实例~~ | **已完成（2026-11-03）**：8443 服务已停、进程无残留、端口已释放、浏览器标签页已关；临时配置 `%TEMP%\opencode\argus-web\` 保留备用（启动脚本见 §5）。数据 `data/argus.db` 原样保留 | ✅ |
 | T17 | **验证 IIS 证书链修复（v1.7.2+，当前 v1.7.3）** | 升级服务器 → 重新部署一次 IIS 目标（脚本由服务器下发，Agent 无需升级）→ 手机访问；用 `openssl s_client` 确认下发 ≥2 张证书；若部署记录提示「本机证书链构建失败（可能缺少根证书）」，更新服务器根证书（ISRG Root X1） | 用户侧操作 |
@@ -399,7 +421,7 @@ www/裸域的 301 跳转仍需按 v1.9.0 的下载中心片段配置服务器。
 | T11 | ~~MCP/REST 的证书操作审计记 `system`~~ | **已完成（`3500d72`，随 v1.5.0 发布）**：改为上下文传递操作者（`domain.WithActor` + `application.resolveActor` + `authenticate` 注入），覆盖证书/账户/联系人/部署四类操作；显式 actor 仍优先，无人格触发源仍记 system；e2e 双通道验证 | ✅ |
 | T12 | ~~M2 的 resources / prompts~~ | ✅ **已完成**：3 个资源 + 1 个模板（证书清单/临期/域名台账/单证书详情，Markdown）、2 个提示（cert_health_check / plan_renewal）；均需 certificates:read，scope 不足不注册；CertOps 增 ListDomains。测试：渲染 6 + 协议 7 + HTTP e2e。OAuth 仍未做（API Token 够用）。 |
 | T13 | ~~下次发版~~ | ✅ **已完成**：含 IIS 名称列修复与 DNS 提供商显示，因含新增功能按语义化版本发了 **v1.6.0**（`66e084b` + tag） |
-| T14 | **下载的 PFX 内嵌 friendlyName（待办，用户已提出）** | 场景：用户在旧版 Windows **手动下载 PFX 导入**（不走部署脚本），IIS「名称」列仍为空。部署脚本已自动设名（`a5579d9`），但下载路径没有。go-pkcs12 的 `Encoder.Encode` 不暴露 friendlyName（v0.7.4 也没有，仅 `TrustStoreEntry` 有），只能改 DER 注入属性 + 重算 MAC（可复用 `pkcs12fix` 的 ASN.1 镜像与 `computeMac`），约 150–200 行、**风险中高**（写坏会重现「密码不正确」）。备选低风险方案：`iis`/`tomcat` 格式的 zip 里附 `import.ps1`（导入 + 设名，约 30 行）。当前文档已给手动补救的单行 PowerShell。**结论：先不做，等有明确需求再选方案** |
+| T14 | ~~下载的 PFX 内嵌 friendlyName~~ | ✅ **已完成（v1.11.0，低风险方案）**：IIS/Tomcat 下载包附带 `import.ps1`，以管理员运行即可导入 PFX、补齐中间证书到 `LocalMachine\CA`、把 CN 写为 FriendlyName；未改 PFX DER（规避「密码不正确」风险）。见 §2.20 | ✅ |
 | T15 | ~~证书明细缺少「DNS 提供商」显示~~ | ✅ **已完成（`7459f04`，随 v1.6.0 发布，见 §2.12）**。实现要点：certResponse 增 4 字段、每请求一次账户映射（避免 N+1）、查询失败降级、只暴露名称与 provider 不暴露凭据。**原分析**： **现状**：详情页（`certificate-detail-page.tsx:305-369`）只展示 SAN/签发渠道/签发 CA/验证方式/部署目标/有效期/通知事件，没有 DNS 提供商；`certResponse`（`certificate_handler.go:18-36`）与前端的 `Certificate` 类型（`web/src/lib/types.ts`）都**完全没有** DNS 相关字段。**数据层其实有**：`domain.Certificate.DNSProviderAccountID`（新）与 `DNSConfigEnc`（历史手动凭据）。**缺口**：①`toCertResponse` 从未映射这两个字段；②即便映射 ID，前端也只能显示 UUID——要显示「阿里云/Cloudflare」需后端解析 `DnsProviderAccount{Name,Provider}`，而当前 `newCertificateHandler` 只注入了 certs/deploy/cryptor/audit，无 DNS 账户服务；③前端类型与页面均未定义。**建议修复（约 1–2h）**：`certResponse` 增 `dns_provider_account_id` / `dns_provider_account_name` / `dns_provider`（alidns/cloudflare/dnspod/godaddy）/ `dns_manual_config`（bool，无账户但有 `DNSConfigEnc`）；解析走 `CertificateService` 已持有的 `dnsAccounts` 存储（`SetDnsAccounts` 注入）或给 handler 注入 `DnsProviderAccountService`；前端在「验证方式」后加一行，有账户显示 `账户名（provider）`、仅手动凭据显示「手动填写凭据」、非 dns01 不显示。**边界**：导入证书/http01 无 DNS 账户；旧数据只有 `DNSConfigEnc`；账户被删后 ID 存在但查不到（显示 ID 或「已删除」）。**隐私**：只显示名称与 provider，绝不显示凭据。 |
 | T16 | ~~缺少「单证书关闭自动续期」入口~~ | ✅ **已完成**：详情页新增「自动续期」开关；关闭后**仍发到期提醒**（关键，避免重蹈导入证书提醒丢失）；导入证书置灰；certificates.auto_renew（迁移 id=20）+ PUT /certificates/{id}/auto-renew + 审计 + MCP certBrief 字段。测试：调度器 2 例、service 2 例、前端 3 例。 |
 | T18 | 历史叶子链证书批量补链 | v1.7.2 起新签发/新导入会自动补链；库中**已有**的叶子-only 证书不会自动回填。可选：加一次性 CLI/管理动作遍历 `chain_count=1` 的证书并尝试 AIA 补链（注意外网可达与 SSRF 限制），或提示用户重新导入 |
@@ -482,7 +504,7 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\opencode\argus-mcp-verify.ps1
 | 项 | 值 |
 |---|---|
 | 地址 | http://127.0.0.1:8443 |
-| 二进制 | `D:\opencode\SuperCert\build\argus.exe`（2026-12-14 已用 v1.10.0 源码构建；如需与 Release 完全一致可重新 `go build`） |
+| 二进制 | `D:\opencode\SuperCert\build\argus.exe`（2026-12-14 已用 v1.11.0 源码构建；如需与 Release 完全一致可重新 `go build`） |
 | 配置 | `%TEMP%\opencode\argus-web\config.yaml`（临时目录，不污染仓库） |
 | 数据 | 仓库 `data/argus.db`（gitignore；**库里基本是空的**，只有 admin 用户） |
 | 管理员 | `admin` / `DevReset2026Argus`（开发环境临时值，≥12 位含大小写数字） |
