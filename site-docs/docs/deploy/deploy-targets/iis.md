@@ -62,7 +62,9 @@ if ($friendlyName) {
 ```
 
 - 设置失败只会告警，**不影响证书导入与绑定**（名称仅用于展示）
-- **手工下载的 PFX** 导入后名称列为空（IIS「导入证书」对话框没有填写友好名称的字段）。导入完成后以管理员 PowerShell 补一次：
+- **手工下载的 PFX**：IIS / Tomcat 下载包现在附带 `import.ps1`，以管理员身份运行即可：
+  导入 PFX、补齐中间证书到「中间证书颁发机构」、并把 CN 写为 FriendlyName
+- 若已用 IIS 向导导入，也可以管理员 PowerShell 补一次：
 
   ```powershell
   Get-ChildItem Cert:\LocalMachine\My |

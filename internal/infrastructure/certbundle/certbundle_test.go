@@ -181,6 +181,15 @@ func TestBuildFormatZipPFXFormats(t *testing.T) {
 		if len(password) != 16 {
 			t.Errorf("%s: password length = %d, want 16", format, len(password))
 		}
+		script, ok := files["import.ps1"]
+		if !ok {
+			t.Fatalf("%s: missing import.ps1", format)
+		}
+		for _, want := range []string{"Import-PfxCertificate", "FriendlyName", "password.txt"} {
+			if !strings.Contains(string(script), want) {
+				t.Errorf("%s: import.ps1 missing %q", format, want)
+			}
+		}
 
 		priv, leaf, _, err := pkcs12.DecodeChain(pfx, password)
 		if err != nil {

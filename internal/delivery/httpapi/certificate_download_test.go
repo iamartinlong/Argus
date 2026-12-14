@@ -157,8 +157,8 @@ func TestDownloadIISZip(t *testing.T) {
 
 	rec := downloadFormat(t, s, certID, "iis", token)
 	files := readZip(t, rec)
-	if len(files) != 2 {
-		t.Fatalf("expected 2 files, got %d", len(files))
+	if len(files) != 3 {
+		t.Fatalf("expected 3 files (cert.pfx/password.txt/import.ps1), got %d: %v", len(files), files)
 	}
 	pfx, ok := files["cert.pfx"]
 	if !ok {
@@ -167,6 +167,13 @@ func TestDownloadIISZip(t *testing.T) {
 	pwData, ok := files["password.txt"]
 	if !ok {
 		t.Fatal("missing password.txt")
+	}
+	script, ok := files["import.ps1"]
+	if !ok {
+		t.Fatal("missing import.ps1")
+	}
+	if !strings.Contains(string(script), "FriendlyName") || !strings.Contains(string(script), "Import-PfxCertificate") {
+		t.Fatalf("import.ps1 内容不完整: %s", script)
 	}
 	if len(pfx) == 0 {
 		t.Fatal("empty pfx")

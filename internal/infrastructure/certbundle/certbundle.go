@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"math/big"
+	"strings"
 
 	"github.com/iamartinlong/Argus/internal/infrastructure/deploy"
 )
@@ -54,6 +55,47 @@ func RandomPassword(length int) (string, error) {
 // SupportedFormats 支持的服务器格式
 var SupportedFormats = []string{"nginx", "apache", "iis", "tomcat", "other"}
 
+// iisImportScript 随 IIS / Tomcat 下载包附带，解决手动导入时：
+// 1) FriendlyName（IIS「名称」列）为空；2) 旧版 Windows 只把中间证书放进「个人」存储。
+// 用 CN（取不到则 Subject）作为名称。
+const iisImportScript = `# Argus IIS / Tomcat PFX 导入脚本（请以管理员身份运行 PowerShell）
+# 用法：将本文件与 cert.pfx、password.txt 放在同一目录，右键「使用 PowerShell 运行」
+$ErrorActionPreference = 'Stop'
+$dir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+$pfxPath = Join-Path $dir 'cert.pfx'
+$passwordPath = Join-Path $dir 'password.txt'
+if (-not (Test-Path $pfxPath)) { throw "未找到 cert.pfx" }
+if (-not (Test-Path $passwordPath)) { throw "未找到 password.txt" }
+$pfxPass = (Get-Content $passwordPath -Raw).Trim()
+$secure = ConvertTo-SecureString $pfxPass -AsPlainText -Force
+$cert = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\LocalMachine\My -Password $secure
+
+# 旧版 Windows 的 Import-PfxCertificate 可能只把中间证书放进「个人」存储；
+# 显式写入「中间证书颁发机构」，确保 IIS / 客户端能拿到完整链。
+try {
+    $pfxData = Get-PfxData -FilePath $pfxPath -Password $secure
+    $caStore = New-Object System.Security.Cryptography.X509Certificates.X509Store('CA', 'LocalMachine')
+    $caStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+    try {
+        foreach ($ca in @($pfxData.OtherCertificates)) {
+            if ($ca -and $ca.Subject -ne $ca.Issuer) { $caStore.Add($ca) }
+        }
+    } finally { $caStore.Close() }
+} catch {
+    Write-Warning "导入中间证书失败（证书链可能不完整）: $_"
+}
+
+# IIS「服务器证书」的「名称」列读 FriendlyName
+$thumb = $cert.Thumbprint
+$friendlyName = if ($cert.Subject -match 'CN=([^,]+)') { $Matches[1] } else { $cert.Subject }
+try { (Get-Item "Cert:\LocalMachine\My\$thumb").FriendlyName = $friendlyName }
+catch { Write-Warning "设置 FriendlyName 失败: $_" }
+
+Write-Output "已导入证书: $thumb"
+Write-Output "FriendlyName: $friendlyName"
+Write-Output "下一步：在 IIS 站点绑定中选择该证书，或按部署文档用 appcmd/netsh 完成 https 绑定。"
+`
+
 // BuildFormatZip 按服务器格式打包证书 + 私钥，返回 (zip 字节, 文件名)。
 // format 取值见 SupportedFormats；iis/tomcat 会生成 PFX 与随机密码文件。
 func BuildFormatZip(certPEM, privKeyPEM, format string) ([]byte, string, error) {
@@ -97,6 +139,7 @@ func BuildFormatZip(certPEM, privKeyPEM, format string) ([]byte, string, error) 
 		files = []File{
 			{Name: "cert.pfx", Data: pfx},
 			{Name: "password.txt", Data: []byte(password)},
+			{Name: "import.ps1", Data: []byte(strings.ReplaceAll(iisImportScript, "\n", "\r\n"))},
 		}
 	default:
 		return nil, "", fmt.Errorf("不支持的格式 %q", format)

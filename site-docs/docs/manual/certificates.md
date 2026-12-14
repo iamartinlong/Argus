@@ -36,6 +36,9 @@
 | 下载 | 证书（crt/pem）、私钥（key）、全量 bundle | 私钥需 operator+，记录审计 |
 | 删除 | 删除证书与部署记录 | operator+ |
 
+> **IIS / Tomcat 下载包**现在包含 `import.ps1`：以管理员身份运行即可导入 PFX、
+> 补齐中间证书，并自动设置 IIS「服务器证书」的「名称」（FriendlyName）。
+
 ## CSR 模式签发（仅 ACME 渠道）
 
 ### CSR 模式 vs 普通模式
