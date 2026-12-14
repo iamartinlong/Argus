@@ -1,19 +1,19 @@
 # 14 交接文档（Handover）
 
-> 最后更新：2026-12-14（v1.9.0 发布后）
+> 最后更新：2026-12-14（v1.10.0 发布后）
 > 适用范围：Argus 单仓库全栈（Go 后端 + React 前端 + 文档站 + CI/CD）
 
 ## 1. 当前状态
 
 | 项 | 状态 |
 |---|---|
-| 当前版本 | **v1.9.0**（已发布，2026-12-14） |
-| 最近发布内容 | **v1.9.0**：跳转配置生成（Nginx/Apache/IIS 301）+ 详情页「验证访问」（TLS/证书匹配/canonical 跳转）。v1.8.0：裸域 + www 一体化（签发自动补全 / 详情提示 / IIS 多主机名 / 指南）。v1.7.3：详情页横向溢出。v1.7.2：IIS 中间证书 + AIA 补链。v1.7.1：Apache 链修复 + `chain_count`。v1.7.0：自动续期开关 + MCP resources/prompts |
-| 最近版本线 | v1.4.0（MCP stdio）→ v1.5.0（MCP HTTP + 审计归属）→ v1.5.1（PFX legacy）→ v1.6.0（DNS 提供商 + IIS 名称列）→ v1.7.0（自动续期开关 + resources/prompts）→ v1.7.1（Apache 链修复）→ v1.7.2（IIS 中间证书存储 + 自动补链）→ v1.7.3（详情页横向溢出）→ v1.8.0（裸域 + www 一体化）→ **v1.9.0**（跳转配置 + 访问验证） |
-| 仓库同步 | GitHub `iamartinlong/Argus`（主）+ 内网 gitea（`origin`，main + tag 同步；当前 `main`/`origin/main` 均为 `48e9fd0`，v1.9.0 已双端发布） |
+| 当前版本 | **v1.10.0**（已发布，2026-12-14） |
+| 最近发布内容 | **v1.10.0**：域名台账 canonical 标记；签发/续期自动带出 www/裸域别名（迁移 id=21）。v1.9.0：跳转配置生成 + 访问验证。v1.8.0：裸域 + www 一体化（签发自动补全 / 详情提示 / IIS 多主机名 / 指南）。v1.7.3：详情页横向溢出。v1.7.2：IIS 中间证书 + AIA 补链。v1.7.1：Apache 链修复 + `chain_count`。v1.7.0：自动续期开关 + resources/prompts |
+| 最近版本线 | v1.4.0（MCP stdio）→ v1.5.0（MCP HTTP + 审计归属）→ v1.5.1（PFX legacy）→ v1.6.0（DNS 提供商 + IIS 名称列）→ v1.7.0（自动续期开关 + resources/prompts）→ v1.7.1（Apache 链修复）→ v1.7.2（IIS 中间证书存储 + 自动补链）→ v1.7.3（详情页横向溢出）→ v1.8.0（裸域 + www 一体化）→ v1.9.0（跳转配置 + 访问验证）→ **v1.10.0**（台账 canonical 自动别名） |
+| 仓库同步 | GitHub `iamartinlong/Argus`（主）+ 内网 gitea（`origin`，main + tag 同步；当前 `main`/`origin/main` 均为 `ccecfc3`，v1.10.0 已双端发布） |
 | CI | 4 job（Go vet+test / Web typecheck+build / Cross-build / Docs Pages）+ Release（tag 触发，6 平台 zip + SHA256SUMS） |
 | 未发布改动 | 无（CHANGELOG 无 `[未发布]` 段） |
-| 测试 | **Go 422 个用例 + 前端 125 个全绿**；Go 函数级覆盖率 48.9%（2026-12-14 统计） |
+| 测试 | **Go 428 个用例 + 前端 126 个全绿**；Go 函数级覆盖率 48.9%（2026-12-14 统计） |
 | MCP 能力 | stdio 本地+远程（v1.4.0）+ HTTP 传输 `/mcp`（v1.5.0）+ **resources/prompts（v1.7.0）**；OAuth 未做（API Token 已够用） |
 | 本地开发实例 | **已关闭**（2026-11-03）：8443 服务已停、端口释放、浏览器标签页已关；临时配置 `%TEMP%\opencode\argus-web\` 保留备用。数据 `data/argus.db` 原样保留（含 `admin` 账号） |
 
@@ -344,19 +344,46 @@ Go 422（新增 IIS 多主机名脚本用例）；`tsc` / vitest / go test / e2e
 
 **发版**：v1.9.0（2026-12-14）。
 
+### 2.19 域名台账 canonical 标记 + 自动带出别名（v1.10.0，`01b4873` / `ccecfc3` + tag）
+
+**P1-3 落地**：
+
+- `domain.Domain.Canonical`；迁移 id=21（sqlite `INTEGER DEFAULT 0` /
+  pg `BOOLEAN DEFAULT FALSE`）；sqlite store 的 columns/scan/Create/Update 同步
+- 台账 API 请求/响应、富化行、前端表单/列表增加「主域名（canonical）」；
+  列表中显示「主域名」Badge
+- 新增 `domain.CanonicalCounterpart`（服务端）与前端 `wwwCounterpart` 规则一致：
+  - `ab.com` ↔ `www.ab.com`
+  - 支持 `ab.com.cn` 这类国别后缀裸域
+  - `api.ab.com` / `shop.ab.com` 等子域、通配符不处理
+- `CertificateService.expandCanonicalAliases`：
+  - 仅看主域名（第一个）；主域名或对应域名在台账标记 canonical 时补别名
+  - 已存在、或被 `*.ab.com` 精确覆盖时跳过
+  - **签发与续期共用**；续期先改内存，成功由 `applyIssued` 落库，失败不污染原证书
+- 文档：`manual/domains.md` 增加 canonical 章节；`guide/domain-www.md` 增加
+  「台账自动带出」入口
+- 测试：domain 1、application 5（签发 3 / 续期 1 / 服务 1）、store CRUD 断言、
+  前端台账 2；全量 Go 428 / 前端 126 / e2e / docs build / CI 全绿
+
+**发版**：v1.10.0（2026-12-14）。
+
+**注意**：canonical 标记只影响 Argus 发起的签发/续期 SAN；证书只保证 TLS，
+www/裸域的 301 跳转仍需按 v1.9.0 的下载中心片段配置服务器。
+
 ## 3. 待办（TODO）
 
 ### P1 — 近期
 
 | # | 事项 | 说明 | 负责方 |
 |---|---|---|---|
-| T1 | **生产环境升级 v1.9.0 并启用 MCP HTTP** | 两步：①升级二进制（先 `argus backup`）；②`config.yaml` 加 `mcp.enabled: true` 并重启。v1.9.0 已包含 `/mcp`、resources/prompts、自动续期开关、PFX legacy、Apache/IIS 证书链修复、详情页溢出修复、裸域 + www 一体化、跳转配置与访问验证 | 用户侧操作 |
+| T1 | **生产环境升级 v1.10.0 并启用 MCP HTTP** | 两步：①升级二进制（先 `argus backup`）；②`config.yaml` 加 `mcp.enabled: true` 并重启。v1.10.0 已包含 `/mcp`、resources/prompts、自动续期开关、PFX legacy、Apache/IIS 证书链修复、详情页溢出修复、裸域 + www 一体化、跳转配置与访问验证、台账 canonical 自动别名 | 用户侧操作 |
 | T2 | **M2 收尾** | HTTP 传输（`f238da3` + `caff1f6`）与 **resources/prompts（v1.7.0，T12）** 均已完成并实测。剩余仅 **OAuth 评估**（多用户各自登录授权，替代共享 token；当前 API Token 已够用，建议不做）。DNS rebinding 已由 SDK 默认防护 + 标准库跨源防护解决 | 待排期 |
 | T3 | ~~清理本地开发实例~~ | **已完成（2026-11-03）**：8443 服务已停、进程无残留、端口已释放、浏览器标签页已关；临时配置 `%TEMP%\opencode\argus-web\` 保留备用（启动脚本见 §5）。数据 `data/argus.db` 原样保留 | ✅ |
 | T17 | **验证 IIS 证书链修复（v1.7.2+，当前 v1.7.3）** | 升级服务器 → 重新部署一次 IIS 目标（脚本由服务器下发，Agent 无需升级）→ 手机访问；用 `openssl s_client` 确认下发 ≥2 张证书；若部署记录提示「本机证书链构建失败（可能缺少根证书）」，更新服务器根证书（ISRG Root X1） | 用户侧操作 |
 | T19 | **验证详情页溢出修复（v1.7.3+，当前 v1.9.0）** | 升级后打开证书详情页（建议窄窗口 / 手机宽度），确认无左右滚动条；重点看长域名、长 DNS 账户名、长部署目标名、长错误 / 部署消息；若仍有溢出，用 §4.3 的 Console 脚本定位超宽节点并发我 | 用户侧操作 |
 | T20 | ~~P1-1 / P1-2：配置片段 + 访问验证~~ | ✅ **已完成（v1.9.0）**：下载弹窗生成 Nginx/Apache/IIS 301 片段；详情页「验证访问」探测 TLS/证书匹配/canonical 跳转；见 §2.18 | ✅ |
-| T21 | **P1-3：域名台账 canonical 标记** | 台账增加 canonical 字段；签发/续期时自动带出 www/裸域别名；可选：验证结果自动追加部署记录（需评估内网误报与 SSRF） | 待排期 |
+| T21 | ~~P1-3：域名台账 canonical 标记~~ | ✅ **已完成（v1.10.0）**：`domains.canonical`（迁移 id=21）+ API/UI；签发/续期自动带出 www/裸域（已有/通配符覆盖跳过）；见 §2.19 | ✅ |
+| T22 | 可选：验证结果自动追加部署记录 | 当前「验证访问」为手动触发；自动追加需评估内网误报、部署异步回执与 SSRF 策略 | 待评估 |
 
 ### P2 — 可选增强
 
@@ -455,7 +482,7 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\opencode\argus-mcp-verify.ps1
 | 项 | 值 |
 |---|---|
 | 地址 | http://127.0.0.1:8443 |
-| 二进制 | `D:\opencode\SuperCert\build\argus.exe`（2026-12-14 已用 v1.9.0 源码构建；如需与 Release 完全一致可重新 `go build`） |
+| 二进制 | `D:\opencode\SuperCert\build\argus.exe`（2026-12-14 已用 v1.10.0 源码构建；如需与 Release 完全一致可重新 `go build`） |
 | 配置 | `%TEMP%\opencode\argus-web\config.yaml`（临时目录，不污染仓库） |
 | 数据 | 仓库 `data/argus.db`（gitignore；**库里基本是空的**，只有 admin 用户） |
 | 管理员 | `admin` / `DevReset2026Argus`（开发环境临时值，≥12 位含大小写数字） |
@@ -479,3 +506,4 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\opencode\argus-mcp-verify.ps1
 | 旧 Windows 根证书缺失 | IIS 链自检会在部署记录告警；需 Windows Update 或手动安装根证书（如 ISRG Root X1）。无法由 Argus 自动安装（涉及信任决策） |
 | AIA 补链依赖外网 | 离线/内网环境无法补链；已有完整链（ACME）不受影响。历史叶子-only 证书见 T18 |
 | 验证访问的 SSRF 面 | `verify-domains` 由 admin/operator 显式触发，为支持内网证书允许私网域名；存在被用于探测内网 HTTP 的可能。若需收紧，加配置开关/域名白名单，或限制仅公网 |
+| canonical 标记会改变续期 SAN | 仅当主域名或其对应域名在台账标记 canonical 时补别名；补上后取消标记**不会**自动移除（续期只加不减），需要移除须重新签发 |
