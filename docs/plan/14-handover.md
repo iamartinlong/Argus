@@ -417,7 +417,7 @@ IIS/Tomcat 下载 zip 中附带 `import.ps1`。
 | T7 | Playwright E2E 冒烟 | 路线图 P3，M5 预留 |
 | T8 | CLI 子命令补全 | `deploy-target`/`agent`/`notification` 使用频率低，已下调可选 |
 | T9 | ~~`internal/testutil` 拆分~~ | ✅ **已完成**：新增 `internal/testcert`（GenTestCert / GenEd25519Key / RandSuffix，只依赖 stdlib + x/crypto/ssh），testutil 只留 live_server/docker；certbundle 测试删除内联证书生成，改用它（此前因 cycle 无法复用）。`40edb77` |
-| T10 | ~~`internal/mcp` 三个文件 gofmt 对齐~~ | ✅ **已完成**（`ff1d9be`）：mcp 包现全部 gofmt-clean。**遗留**：仓库整体仍有 57 个文件存在 gofmt 漂移（多为旧版 Go 注释/对齐规则差异），未扩大范围；如需统一应单独提交并评估 diff |
+| T10 | ~~仓库级 gofmt 对齐~~ | ✅ **已完成**（`ff1d9be` + `15a93cc`）：mcp 包先行对齐；本次对 `internal/` `cmd/` 下 55 个漂移文件执行 gofmt -w，纯对齐/注释换行 + 少量 EOF 换行补齐（54 files, +205/−192）。`gofmt -l internal cmd` = 0；go vet / test / e2e / 构建全绿 |
 | T11 | ~~MCP/REST 的证书操作审计记 `system`~~ | **已完成（`3500d72`，随 v1.5.0 发布）**：改为上下文传递操作者（`domain.WithActor` + `application.resolveActor` + `authenticate` 注入），覆盖证书/账户/联系人/部署四类操作；显式 actor 仍优先，无人格触发源仍记 system；e2e 双通道验证 | ✅ |
 | T12 | ~~M2 的 resources / prompts~~ | ✅ **已完成**：3 个资源 + 1 个模板（证书清单/临期/域名台账/单证书详情，Markdown）、2 个提示（cert_health_check / plan_renewal）；均需 certificates:read，scope 不足不注册；CertOps 增 ListDomains。测试：渲染 6 + 协议 7 + HTTP e2e。OAuth 仍未做（API Token 够用）。 |
 | T13 | ~~下次发版~~ | ✅ **已完成**：含 IIS 名称列修复与 DNS 提供商显示，因含新增功能按语义化版本发了 **v1.6.0**（`66e084b` + tag） |
@@ -524,7 +524,7 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\opencode\argus-mcp-verify.ps1
 | 主密钥不可轮换 | 轮换需重新加密全部私钥/凭据（规划中） |
 | 生产机密码 | 用户侧持有，未记录在本仓库 |
 | `data/argus.db` 本地库近乎空 | 若要有数据的验证环境，可从生产备份 restore（`argus restore`） |
-| 仓库级 gofmt 漂移 | 除 `internal/mcp` 外仍有约 57 个文件（多为旧版 Go 注释/对齐规则差异）；全量格式化会产生大 diff，未做（T10 遗留） |
+| 仓库级 gofmt 漂移 | **已清理**（`15a93cc`）：`internal/` `cmd/` 全部 gofmt-clean；后续提交建议在 CI/本地跑 `gofmt -l` 防回退 |
 | 旧 Windows 根证书缺失 | IIS 链自检会在部署记录告警；需 Windows Update 或手动安装根证书（如 ISRG Root X1）。无法由 Argus 自动安装（涉及信任决策） |
 | AIA 补链依赖外网 | 离线/内网环境无法补链；已有完整链（ACME）不受影响。历史叶子-only 证书见 T18 |
 | 验证访问的 SSRF 面 | `verify-domains` 由 admin/operator 显式触发，为支持内网证书允许私网域名；存在被用于探测内网 HTTP 的可能。若需收紧，加配置开关/域名白名单，或限制仅公网 |
