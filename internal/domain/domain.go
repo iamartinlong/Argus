@@ -36,8 +36,42 @@ type Domain struct {
 	Source         DomainSource
 	Note           string
 	Tags           []string
+	Canonical      bool // 主域名：签发/续期该域名时自动带出 www / 裸域别名
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+}
+
+// CanonicalCounterpart 返回域名的 www / 裸域对应域名。
+// 仅处理 ab.com / www.ab.com 这类可判断的裸域；通配符、子域返回 false。
+func CanonicalCounterpart(name string) (string, bool) {
+	d := NormalizeDomain(name)
+	if d == "" || strings.Contains(d, "*") {
+		return "", false
+	}
+	if strings.HasPrefix(d, "www.") {
+		apex := strings.TrimPrefix(d, "www.")
+		if isLikelyApex(apex) {
+			return apex, true
+		}
+		return "", false
+	}
+	if !isLikelyApex(d) {
+		return "", false
+	}
+	return "www." + d, true
+}
+
+// 常见二级后缀：用于判断 ab.com.cn 这类是否为裸域（避免把 api.ab.com 当成裸域）
+var commonSecondLevels = map[string]bool{
+	"com": true, "net": true, "org": true, "gov": true, "edu": true, "ac": true, "co": true,
+}
+
+func isLikelyApex(d string) bool {
+	labels := strings.Split(d, ".")
+	if len(labels) == 2 {
+		return true
+	}
+	return len(labels) == 3 && commonSecondLevels[labels[1]]
 }
 
 // Coverage 域名覆盖状态（计算字段，不落库）

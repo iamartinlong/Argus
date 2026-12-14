@@ -256,14 +256,15 @@ func TestNormalizeTags(t *testing.T) {
 
 // TestIssueLinksDomainLedger 签发时按 primary domain 反查台账：
 // 命中 → 落 domain_id 引用 + domain_name 副本；未登记 → 两列留空（覆盖走名称匹配）
-func TestIssueLinksDomainLedger(t *testing.T) {	svc, _, _, accounts := newTestCertService(nil)
+func TestIssueLinksDomainLedger(t *testing.T) {
+	svc, _, _, accounts := newTestCertService(nil)
 	seedAccount(t, accounts, "acme")
 
 	store := newFakeDomainStore()
 	if err := store.Create(context.Background(), &domain.Domain{
 		ID: "dom-1", Name: "www.example.com",
 		ExpectedStatus: domain.ExpectedMustHaveCert, Source: domain.DomainSourceManual,
-		CreatedAt:      time.Now(), UpdatedAt: time.Now(),
+		CreatedAt: time.Now(), UpdatedAt: time.Now(),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +300,7 @@ func TestImportLinksDomainLedger(t *testing.T) {
 	if err := store.Create(context.Background(), &domain.Domain{
 		ID: "dom-9", Name: "import.example.com",
 		ExpectedStatus: domain.ExpectedMustHaveCert, Source: domain.DomainSourceManual,
-		CreatedAt:      time.Now(), UpdatedAt: time.Now(),
+		CreatedAt: time.Now(), UpdatedAt: time.Now(),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -313,5 +314,25 @@ func TestImportLinksDomainLedger(t *testing.T) {
 	}
 	if cert.DomainID != "dom-9" || cert.DomainName != "import.example.com" {
 		t.Fatalf("import domain link = %q/%q, want dom-9/import.example.com", cert.DomainID, cert.DomainName)
+	}
+}
+func TestDomainCanonicalFlag(t *testing.T) {
+	svc, _, _ := newTestDomainService()
+	ctx := context.Background()
+
+	d, err := svc.Create(ctx, nil, DomainInput{Name: "ab.com", Canonical: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.Canonical {
+		t.Fatal("canonical should be true after create")
+	}
+
+	d, err = svc.Update(ctx, nil, d.ID, DomainInput{Name: "ab.com", ExpectedStatus: "must_have_cert", Canonical: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Canonical {
+		t.Fatal("canonical should be false after update")
 	}
 }

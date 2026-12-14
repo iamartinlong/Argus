@@ -96,6 +96,53 @@ func (s *CertificateService) resolveDomainLink(ctx context.Context, primary stri
 	return d.ID, d.Name
 }
 
+// expandCanonicalAliases 为主域名自动补 www / 裸域别名。
+// 仅当主域名或其对应域名在台账里标记为 canonical 时生效（用户显式选择）；
+// 通配符证书已覆盖、或别名已存在时不重复添加。
+func (s *CertificateService) expandCanonicalAliases(ctx context.Context, domains []string) []string {
+	if len(domains) == 0 || s.domains == nil {
+		return domains
+	}
+	primary := domain.NormalizeDomain(domains[0])
+	counterpart, ok := domain.CanonicalCounterpart(primary)
+	if !ok || counterpart == "" {
+		return domains
+	}
+	for _, d := range domains {
+		if domain.NormalizeDomain(d) == counterpart {
+			return domains
+		}
+	}
+	if coveredByWildcard(counterpart, domains) {
+		return domains
+	}
+	p, perr := s.domains.GetByName(ctx, primary)
+	c, cerr := s.domains.GetByName(ctx, counterpart)
+	canonical := (perr == nil && p != nil && p.Canonical) ||
+		(cerr == nil && c != nil && c.Canonical)
+	if !canonical {
+		return domains
+	}
+	out := make([]string, 0, len(domains)+1)
+	out = append(out, domains...)
+	return append(out, counterpart)
+}
+
+// coveredByWildcard 判断 name 是否被 domains 中的 *.suffix 精确一层覆盖。
+func coveredByWildcard(name string, domains []string) bool {
+	for _, d := range domains {
+		dn := domain.NormalizeDomain(d)
+		suffix, ok := strings.CutPrefix(dn, "*.")
+		if !ok || suffix == "" {
+			continue
+		}
+		if strings.HasSuffix(name, "."+suffix) && strings.Count(name, ".") == strings.Count(suffix, ".")+1 {
+			return true
+		}
+	}
+	return false
+}
+
 // UpdateStatus 仅更新证书状态列（调度扫描持久化过渡态用），
 // 避免整行 Update 与并发续期写入互相覆盖
 func (s *CertificateService) UpdateStatus(ctx context.Context, certID string, status domain.CertificateStatus) error {
@@ -128,6 +175,8 @@ func (s *CertificateService) Issue(ctx context.Context, input IssueInput) (*doma
 				return nil, fmt.Errorf("%w: 非法域名 %q", domain.ErrInvalidArgument, d)
 			}
 		}
+		// 台账 canonical 标记：自动带出 www / 裸域别名
+		input.Domains = s.expandCanonicalAliases(ctx, input.Domains)
 	}
 	if err := validNotifyEvents(input.NotifyEvents); err != nil {
 		return nil, err
@@ -374,6 +423,11 @@ func (s *CertificateService) Renew(ctx context.Context, certID string, dnsConfig
 		cert.ContactEmail = contact.Email
 		cert.ContactPhone = contact.Phone
 		_ = s.certs.Update(ctx, cert)
+	}
+	// 台账 canonical 标记：续期时补 www / 裸域别名（已有则不变）；
+	// 先只改内存，签发成功由 applyIssued 一并落库，失败不污染现有证书。
+	if expanded := s.expandCanonicalAliases(ctx, cert.Domains); len(expanded) != len(cert.Domains) {
+		cert.Domains = expanded
 	}
 	issued, err := provider.Renew(ctx, providers.RenewRequest{
 		Account:        account,

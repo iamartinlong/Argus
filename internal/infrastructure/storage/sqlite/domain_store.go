@@ -18,12 +18,12 @@ func NewDomainStore(db dbexec.SQLDB) *DomainStore {
 	return &DomainStore{db: db}
 }
 
-const domainColumns = `id, name, expected_status, source, note, tags, created_at, updated_at`
+const domainColumns = `id, name, expected_status, source, note, tags, canonical, created_at, updated_at`
 
 func scanDomain(row interface{ Scan(...any) error }) (*domain.Domain, error) {
 	var d domain.Domain
 	var tags string
-	if err := row.Scan(&d.ID, &d.Name, &d.ExpectedStatus, &d.Source, &d.Note, &tags, &d.CreatedAt, &d.UpdatedAt); err != nil {
+	if err := row.Scan(&d.ID, &d.Name, &d.ExpectedStatus, &d.Source, &d.Note, &tags, &d.Canonical, &d.CreatedAt, &d.UpdatedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domain.ErrNotFound
 		}
@@ -46,9 +46,9 @@ func encodeTags(v any) string {
 
 func (s *DomainStore) Create(ctx context.Context, d *domain.Domain) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO domains
-        (id, name, expected_status, source, note, tags, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		d.ID, d.Name, string(d.ExpectedStatus), string(d.Source), d.Note, encodeTags(d.Tags), d.CreatedAt, d.UpdatedAt)
+        (id, name, expected_status, source, note, tags, canonical, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		d.ID, d.Name, string(d.ExpectedStatus), string(d.Source), d.Note, encodeTags(d.Tags), d.Canonical, d.CreatedAt, d.UpdatedAt)
 	return err
 }
 
@@ -81,9 +81,9 @@ func (s *DomainStore) List(ctx context.Context) ([]*domain.Domain, error) {
 
 func (s *DomainStore) Update(ctx context.Context, d *domain.Domain) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE domains SET
-        name = ?, expected_status = ?, source = ?, note = ?, tags = ?, updated_at = ?
+        name = ?, expected_status = ?, source = ?, note = ?, tags = ?, canonical = ?, updated_at = ?
         WHERE id = ?`,
-		d.Name, string(d.ExpectedStatus), string(d.Source), d.Note, encodeTags(d.Tags), d.UpdatedAt, d.ID)
+		d.Name, string(d.ExpectedStatus), string(d.Source), d.Note, encodeTags(d.Tags), d.Canonical, d.UpdatedAt, d.ID)
 	if err != nil {
 		return err
 	}

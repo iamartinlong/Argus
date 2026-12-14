@@ -30,6 +30,7 @@ const ledgerItem = (over: Record<string, unknown> = {}) => ({
   source: "manual",
   note: "主站",
   tags: ["prod"],
+  canonical: false,
   coverage: "expiring",
   days_to_expire: 12,
   cert_count: 1,
@@ -128,6 +129,7 @@ describe("DomainsPage", () => {
     await user.click(within(dialog).getByRole("combobox"))
     await user.click(screen.getByRole("option", { name: "仅关注（不要求证书）" }))
     await user.type(screen.getByPlaceholderText("prod, web"), "a, b")
+    await user.click(screen.getByRole("checkbox", { name: /主域名（canonical）/ }))
     await user.click(screen.getByRole("button", { name: "登记" }))
 
     await waitFor(() => expect(apiMock.post).toHaveBeenCalled())
@@ -138,7 +140,15 @@ describe("DomainsPage", () => {
       expected_status: "monitor_only",
       tags: ["a", "b"],
       note: "",
+      canonical: true,
     })
+  })
+
+  it("台账列表显示主域名标记", async () => {
+    apiMock.get.mockResolvedValue({ data: [ledgerItem({ canonical: true })] })
+    renderPage()
+
+    expect(await screen.findByText("主域名")).toBeInTheDocument()
   })
 
   it("登记失败时显示内联 Alert", async () => {

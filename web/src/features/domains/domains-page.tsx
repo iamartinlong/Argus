@@ -46,6 +46,7 @@ const domainSchema = z.object({
   expected_status: z.enum(["must_have_cert", "monitor_only"]),
   tags: z.string().optional(),
   note: z.string().optional(),
+  canonical: z.boolean().optional(),
 })
 
 type DomainForm = z.infer<typeof domainSchema>
@@ -91,6 +92,7 @@ const DEFAULT_VALUES: DomainForm = {
   expected_status: "must_have_cert",
   tags: "",
   note: "",
+  canonical: false,
 }
 
 export function DomainsPage() {
@@ -133,6 +135,7 @@ export function DomainsPage() {
       expected_status: item.expected_status,
       tags: item.tags.join(", "),
       note: item.note,
+      canonical: item.canonical,
     })
     save.reset()
     setDialogOpen(true)
@@ -148,6 +151,7 @@ export function DomainsPage() {
           .map((t) => t.trim())
           .filter(Boolean),
         note: (values.note ?? "").trim(),
+        canonical: values.canonical ?? false,
       }
       if (editing) await api.put(`/domains/${editing.id}`, payload)
       else await api.post("/domains", payload)
@@ -229,6 +233,7 @@ export function DomainsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>域名</TableHead>
+                <TableHead>主域名</TableHead>
                 <TableHead>覆盖状态</TableHead>
                 <TableHead>当前证书</TableHead>
                 <TableHead>到期时间</TableHead>
@@ -241,14 +246,14 @@ export function DomainsPage() {
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center text-muted-foreground">
+                  <TableCell colSpan={9} className="text-center text-muted-foreground">
                     加载中...
                   </TableCell>
                 </TableRow>
               )}
               {!isLoading && rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={9} className="text-center text-muted-foreground py-8">
                     <GlobeIcon className="mx-auto mb-2 size-8 opacity-50" />
                     {filter === "all" ? "暂无域名，点击「登记域名」开始" : "该状态下暂无域名"}
                   </TableCell>
@@ -257,6 +262,15 @@ export function DomainsPage() {
               {rows.map((d) => (
                 <TableRow key={d.id}>
                   <TableCell className="font-medium">{d.name}</TableCell>
+                  <TableCell>
+                    {d.canonical ? (
+                      <Badge variant="outline" className="bg-primary/10 text-primary">
+                        主域名
+                      </Badge>
+                    ) : (
+                      <span className="text-muted-foreground">-</span>
+                    )}
+                  </TableCell>
                   <TableCell>
                     <Badge variant="outline" className={COVERAGE_CLASSES[d.coverage]}>
                       {COVERAGE_LABELS[d.coverage]}
@@ -386,6 +400,19 @@ export function DomainsPage() {
                 </SelectContent>
               </Select>
             </div>
+            <label className="flex cursor-pointer items-start gap-3 rounded-md border p-3">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-primary"
+                {...register("canonical")}
+              />
+              <span className="space-y-0.5">
+                <span className="block text-sm font-medium">主域名（canonical）</span>
+                <span className="block text-xs text-muted-foreground">
+                  签发/续期该域名时自动带出 www / 裸域别名（如 ab.com ↔ www.ab.com）
+                </span>
+              </span>
+            </label>
             <div className="space-y-2">
               <Label>标签（逗号分隔，选填）</Label>
               <Input placeholder="prod, web" {...register("tags")} />

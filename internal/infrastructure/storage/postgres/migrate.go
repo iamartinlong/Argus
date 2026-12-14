@@ -357,6 +357,12 @@ ALTER TABLE certificates ADD COLUMN domain_name TEXT NOT NULL DEFAULT '';
   ALTER TABLE certificates ADD COLUMN auto_renew BOOLEAN NOT NULL DEFAULT TRUE;
   `,
 	},
+	{
+		id: 21,
+		script: `
+  ALTER TABLE domains ADD COLUMN canonical BOOLEAN NOT NULL DEFAULT FALSE;
+  `,
+	},
 }
 
 func (s *DB) migrate() error {

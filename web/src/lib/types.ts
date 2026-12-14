@@ -115,6 +115,8 @@ export interface Domain {
   source: string
   note: string
   tags: string[]
+  /** 主域名：签发/续期该域名时自动带出 www / 裸域别名 */
+  canonical: boolean
   created_at: string
   updated_at: string
 }

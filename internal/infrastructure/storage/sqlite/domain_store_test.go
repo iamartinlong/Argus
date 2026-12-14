@@ -21,6 +21,7 @@ func TestDomainStoreCRUD(t *testing.T) {
 		Source:         domain.DomainSourceManual,
 		Note:           "主站",
 		Tags:           []string{"prod", "web"},
+		Canonical:      true,
 		CreatedAt:      now,
 		UpdatedAt:      now,
 	}
@@ -32,7 +33,7 @@ func TestDomainStoreCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetByID: %v", err)
 	}
-	if got.Name != d.Name || got.ExpectedStatus != domain.ExpectedMustHaveCert || len(got.Tags) != 2 {
+	if got.Name != d.Name || got.ExpectedStatus != domain.ExpectedMustHaveCert || len(got.Tags) != 2 || !got.Canonical {
 		t.Fatalf("got = %+v", got)
 	}
 

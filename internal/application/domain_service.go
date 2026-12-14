@@ -30,6 +30,7 @@ type DomainInput struct {
 	ExpectedStatus string
 	Note           string
 	Tags           []string
+	Canonical      bool
 }
 
 func (s *DomainService) List(ctx context.Context) ([]*domain.Domain, error) {
@@ -61,6 +62,7 @@ func (s *DomainService) Create(ctx context.Context, actor *domain.User, input Do
 		Source:         domain.DomainSourceManual,
 		Note:           strings.TrimSpace(input.Note),
 		Tags:           normalizeTags(input.Tags),
+		Canonical:      input.Canonical,
 		CreatedAt:      s.clock.Now(),
 		UpdatedAt:      s.clock.Now(),
 	}
@@ -98,6 +100,7 @@ func (s *DomainService) Update(ctx context.Context, actor *domain.User, id strin
 	d.ExpectedStatus = expected
 	d.Note = strings.TrimSpace(input.Note)
 	d.Tags = normalizeTags(input.Tags)
+	d.Canonical = input.Canonical
 	d.UpdatedAt = s.clock.Now()
 	if err := s.domains.Update(ctx, d); err != nil {
 		if isUniqueViolationErr(err) {
@@ -124,18 +127,19 @@ func (s *DomainService) Delete(ctx context.Context, actor *domain.User, id strin
 // DomainLedgerItem 台账富化行：台账字段 + 实时计算的覆盖状态与当前证书。
 // 直接作为 API 响应序列化（覆盖/证书为计算字段，不落库）。
 type DomainLedgerItem struct {
-	ID             string              `json:"id"`
-	Name           string              `json:"name"`
-	ExpectedStatus string              `json:"expected_status"`
-	Source         string              `json:"source"`
-	Note           string              `json:"note"`
-	Tags           []string            `json:"tags"`
-	Coverage       domain.Coverage     `json:"coverage"`
-	DaysToExpire   *int                `json:"days_to_expire"`
-	CertCount      int                 `json:"cert_count"`
-	CurrentCert    *LedgerCertBrief    `json:"current_cert"`
-	CreatedAt      string              `json:"created_at"`
-	UpdatedAt      string              `json:"updated_at"`
+	ID             string           `json:"id"`
+	Name           string           `json:"name"`
+	ExpectedStatus string           `json:"expected_status"`
+	Source         string           `json:"source"`
+	Note           string           `json:"note"`
+	Tags           []string         `json:"tags"`
+	Canonical      bool             `json:"canonical"`
+	Coverage       domain.Coverage  `json:"coverage"`
+	DaysToExpire   *int             `json:"days_to_expire"`
+	CertCount      int              `json:"cert_count"`
+	CurrentCert    *LedgerCertBrief `json:"current_cert"`
+	CreatedAt      string           `json:"created_at"`
+	UpdatedAt      string           `json:"updated_at"`
 }
 
 // LedgerCertBrief 当前证书摘要
@@ -180,6 +184,7 @@ func (s *DomainService) Ledger(ctx context.Context, renewDays int) ([]*DomainLed
 			Source:         string(d.Source),
 			Note:           d.Note,
 			Tags:           d.Tags,
+			Canonical:      d.Canonical,
 			Coverage:       domain.ComputeCoverage(related, d.ExpectedStatus, now, renewDays),
 			CertCount:      len(related),
 			CreatedAt:      d.CreatedAt.Format(time.RFC3339),

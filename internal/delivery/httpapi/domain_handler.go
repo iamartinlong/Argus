@@ -11,8 +11,8 @@ import (
 )
 
 type DomainHandler struct {
-	domains    *application.DomainService
-	renewDays  int // renew_days_before：台账"即将到期"阈值与调度器续期窗口保持一致
+	domains   *application.DomainService
+	renewDays int // renew_days_before：台账"即将到期"阈值与调度器续期窗口保持一致
 }
 
 func newDomainHandler(domains *application.DomainService, renewDays int) *DomainHandler {
@@ -25,6 +25,7 @@ type domainRequest struct {
 	ExpectedStatus string   `json:"expected_status"`
 	Note           string   `json:"note"`
 	Tags           []string `json:"tags"`
+	Canonical      bool     `json:"canonical"`
 }
 
 func (h *DomainHandler) Routes() chi.Router {
@@ -59,6 +60,7 @@ func (h *DomainHandler) create(w http.ResponseWriter, r *http.Request) {
 		ExpectedStatus: req.ExpectedStatus,
 		Note:           req.Note,
 		Tags:           req.Tags,
+		Canonical:      req.Canonical,
 	})
 	if err != nil {
 		writeError(w, r, mapError(err), err.Error())
@@ -77,6 +79,7 @@ func (h *DomainHandler) update(w http.ResponseWriter, r *http.Request) {
 		ExpectedStatus: req.ExpectedStatus,
 		Note:           req.Note,
 		Tags:           req.Tags,
+		Canonical:      req.Canonical,
 	})
 	if err != nil {
 		writeError(w, r, mapError(err), err.Error())
@@ -109,6 +112,7 @@ type domainItemResponse struct {
 	Source         string   `json:"source"`
 	Note           string   `json:"note"`
 	Tags           []string `json:"tags"`
+	Canonical      bool     `json:"canonical"`
 	CreatedAt      string   `json:"created_at"`
 	UpdatedAt      string   `json:"updated_at"`
 }
@@ -125,6 +129,7 @@ func toDomainItemResponse(d *domain.Domain) domainItemResponse {
 		Source:         string(d.Source),
 		Note:           d.Note,
 		Tags:           tags,
+		Canonical:      d.Canonical,
 		CreatedAt:      d.CreatedAt.Format(time.RFC3339),
 		UpdatedAt:      d.UpdatedAt.Format(time.RFC3339),
 	}

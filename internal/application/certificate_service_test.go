@@ -23,14 +23,15 @@ import (
 
 // fakeProvider 模拟签发渠道
 type fakeProvider struct {
-	name       string
-	mu         sync.Mutex
-	issueErr   error
-	renewErr   error
-	revokeErr  error
-	issued     *providers.IssuedCertificate
-	issueCalls int
-	lastDNS    map[string]string
+	name        string
+	mu          sync.Mutex
+	issueErr    error
+	renewErr    error
+	revokeErr   error
+	issued      *providers.IssuedCertificate
+	issueCalls  int
+	lastDNS     map[string]string
+	lastDomains []string
 }
 
 func newFakeProvider(name string) *fakeProvider {
@@ -53,6 +54,7 @@ func (f *fakeProvider) Issue(_ context.Context, req providers.IssueRequest) (*pr
 	defer f.mu.Unlock()
 	f.issueCalls++
 	f.lastDNS = req.DNSConfig
+	f.lastDomains = append([]string(nil), req.Domains...)
 	if f.issueErr != nil {
 		return nil, f.issueErr
 	}
@@ -69,6 +71,7 @@ func (f *fakeProvider) Renew(_ context.Context, req providers.RenewRequest) (*pr
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.lastDNS = req.DNSConfig
+	f.lastDomains = append([]string(nil), req.Domains...)
 	if f.renewErr != nil {
 		return nil, f.renewErr
 	}
@@ -875,5 +878,104 @@ func TestImportPFXMismatchedKey(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "不匹配") {
 		t.Fatalf("expected mismatch message, got %v", err)
+	}
+}
+
+func TestIssueAutoAddsCanonicalAlias(t *testing.T) {
+	fp := newFakeProvider("acme")
+	svc, _, _, accounts := newTestCertService(fp)
+	seedAccount(t, accounts, "acme")
+	store := newFakeDomainStore()
+	if err := store.Create(context.Background(), &domain.Domain{ID: "d1", Name: "ab.com", Canonical: true}); err != nil {
+		t.Fatal(err)
+	}
+	svc.SetDomains(store)
+
+	cert, err := svc.Issue(context.Background(), IssueInput{
+		Domains: []string{"ab.com"}, AccountID: "acc-1", Verification: domain.VerifyHTTP01,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"ab.com", "www.ab.com"}
+	if len(cert.Domains) != len(want) || cert.Domains[0] != want[0] || cert.Domains[1] != want[1] {
+		t.Fatalf("cert domains = %v, want %v", cert.Domains, want)
+	}
+	if len(fp.lastDomains) != 2 || fp.lastDomains[1] != "www.ab.com" {
+		t.Fatalf("provider domains = %v", fp.lastDomains)
+	}
+}
+
+func TestIssueNoAliasWithoutCanonical(t *testing.T) {
+	fp := newFakeProvider("acme")
+	svc, _, _, accounts := newTestCertService(fp)
+	seedAccount(t, accounts, "acme")
+	store := newFakeDomainStore()
+	if err := store.Create(context.Background(), &domain.Domain{ID: "d1", Name: "ab.com", Canonical: false}); err != nil {
+		t.Fatal(err)
+	}
+	svc.SetDomains(store)
+
+	cert, err := svc.Issue(context.Background(), IssueInput{
+		Domains: []string{"ab.com"}, AccountID: "acc-1", Verification: domain.VerifyHTTP01,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cert.Domains) != 1 || cert.Domains[0] != "ab.com" {
+		t.Fatalf("cert domains = %v, want [ab.com]", cert.Domains)
+	}
+}
+
+func TestIssueCanonicalAliasCoveredByWildcard(t *testing.T) {
+	fp := newFakeProvider("acme")
+	svc, _, _, accounts := newTestCertService(fp)
+	seedAccount(t, accounts, "acme")
+	store := newFakeDomainStore()
+	if err := store.Create(context.Background(), &domain.Domain{ID: "d1", Name: "ab.com", Canonical: true}); err != nil {
+		t.Fatal(err)
+	}
+	svc.SetDomains(store)
+
+	cert, err := svc.Issue(context.Background(), IssueInput{
+		Domains: []string{"ab.com", "*.ab.com"}, AccountID: "acc-1", Verification: domain.VerifyHTTP01,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cert.Domains) != 2 {
+		t.Fatalf("cert domains = %v, wildcard should cover www without adding duplicate", cert.Domains)
+	}
+}
+func TestRenewAutoAddsCanonicalAlias(t *testing.T) {
+	fp := newFakeProvider("acme")
+	svc, certs, _, accounts := newTestCertService(fp)
+	seedAccount(t, accounts, "acme")
+	store := newFakeDomainStore()
+	if err := store.Create(context.Background(), &domain.Domain{ID: "d1", Name: "ab.com", Canonical: true}); err != nil {
+		t.Fatal(err)
+	}
+	svc.SetDomains(store)
+
+	cert := &domain.Certificate{
+		ID: "c1", Domains: []string{"ab.com"}, PrimaryDomain: "ab.com",
+		Provider: "acme", Status: domain.StatusValid, AccountID: "acc-1",
+		Verification:   domain.VerifyHTTP01,
+		CertificatePEM: "C",
+		PrivateKeyEnc:  base64.StdEncoding.EncodeToString([]byte("KEY")),
+	}
+	if err := certs.Create(context.Background(), cert); err != nil {
+		t.Fatal(err)
+	}
+
+	renewed, err := svc.Renew(context.Background(), "c1", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(renewed.Domains) != 2 || renewed.Domains[1] != "www.ab.com" {
+		t.Fatalf("renewed domains = %v", renewed.Domains)
+	}
+	if len(fp.lastDomains) != 2 || fp.lastDomains[1] != "www.ab.com" {
+		t.Fatalf("provider domains = %v", fp.lastDomains)
 	}
 }

@@ -432,6 +432,12 @@ ALTER TABLE certificates ADD COLUMN domain_name TEXT NOT NULL DEFAULT '';
 ALTER TABLE certificates ADD COLUMN auto_renew INTEGER NOT NULL DEFAULT 1;
 `,
 	},
+	{
+		id: 21,
+		script: `
+ALTER TABLE domains ADD COLUMN canonical INTEGER NOT NULL DEFAULT 0;
+`,
+	},
 }
 
 func (s *DB) migrate() error {

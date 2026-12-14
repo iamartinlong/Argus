@@ -60,7 +60,7 @@ func TestMatchesDomain(t *testing.T) {
 		{[]string{"WWW.Example.com"}, "www.example.com", true}, // 规范化后比较
 		{[]string{"*.example.com"}, "www.example.com", true},   // 通配符父域覆盖子域
 		{[]string{"*.example.com"}, "api.example.com", true},
-		{[]string{"*.example.com"}, "example.com", false}, // 通配符不覆盖顶级域
+		{[]string{"*.example.com"}, "example.com", false},   // 通配符不覆盖顶级域
 		{[]string{"www.example.com"}, "example.com", false}, // 子域不覆盖父域
 		{[]string{"a.com", "b.com"}, "b.com", true},
 		{[]string{}, "b.com", false},
@@ -117,5 +117,26 @@ func TestDaysToExpire(t *testing.T) {
 	}
 	if got := DaysToExpire(now.Add(-48*time.Hour), now); got != -2 {
 		t.Errorf("DaysToExpire(past) = %d, want -2", got)
+	}
+}
+func TestCanonicalCounterpart(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+		ok   bool
+	}{
+		{"ab.com", "www.ab.com", true},
+		{"www.ab.com", "ab.com", true},
+		{" WWW.AB.COM. ", "ab.com", true},
+		{"ab.com.cn", "www.ab.com.cn", true},
+		{"api.ab.com", "", false},
+		{"*.ab.com", "", false},
+		{"shop.ab.com", "", false},
+	}
+	for _, c := range cases {
+		got, ok := CanonicalCounterpart(c.in)
+		if got != c.want || ok != c.ok {
+			t.Errorf("CanonicalCounterpart(%q) = (%q, %v), want (%q, %v)", c.in, got, ok, c.want, c.ok)
+		}
 	}
 }
