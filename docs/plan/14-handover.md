@@ -1,19 +1,19 @@
 # 14 交接文档（Handover）
 
-> 最后更新：2026-12-04（v1.7.2 发布后）
+> 最后更新：2026-12-14（v1.7.3 发布后）
 > 适用范围：Argus 单仓库全栈（Go 后端 + React 前端 + 文档站 + CI/CD）
 
 ## 1. 当前状态
 
 | 项 | 状态 |
 |---|---|
-| 当前版本 | **v1.7.2**（已发布，2026-12-04） |
-| 最近发布内容 | **v1.7.2**：IIS 部署把中间证书写入 `LocalMachine\CA` + 链自检；签发/导入通过 AIA 自动补链。v1.7.1：Apache 下载包补 `chain.crt`/`fullchain.pem` + `chain_count` 可见性。v1.7.0：单证书自动续期开关 + MCP resources/prompts |
-| 最近版本线 | v1.4.0（MCP stdio）→ v1.5.0（MCP HTTP + 审计归属）→ v1.5.1（PFX legacy）→ v1.6.0（DNS 提供商 + IIS 名称列）→ v1.7.0（自动续期开关 + resources/prompts）→ v1.7.1（Apache 链修复）→ **v1.7.2**（IIS 中间证书存储 + 自动补链） |
-| 仓库同步 | GitHub `iamartinlong/Argus`（主）+ 内网 gitea（`origin`，main + tag 同步；当前 `main`/`origin/main` 均为 `0fd2ce9`，v1.7.2 已双端发布） |
+| 当前版本 | **v1.7.3**（已发布，2026-12-14） |
+| 最近发布内容 | **v1.7.3**：证书详情页横向溢出修复。v1.7.2：IIS 部署把中间证书写入 `LocalMachine\CA` + 链自检；签发/导入通过 AIA 自动补链。v1.7.1：Apache 下载包补 `chain.crt`/`fullchain.pem` + `chain_count` 可见性。v1.7.0：单证书自动续期开关 + MCP resources/prompts |
+| 最近版本线 | v1.4.0（MCP stdio）→ v1.5.0（MCP HTTP + 审计归属）→ v1.5.1（PFX legacy）→ v1.6.0（DNS 提供商 + IIS 名称列）→ v1.7.0（自动续期开关 + resources/prompts）→ v1.7.1（Apache 链修复）→ v1.7.2（IIS 中间证书存储 + 自动补链）→ **v1.7.3**（详情页横向溢出） |
+| 仓库同步 | GitHub `iamartinlong/Argus`（主）+ 内网 gitea（`origin`，main + tag 同步；当前 `main`/`origin/main` 均为 `c0a20cd`，v1.7.3 已双端发布） |
 | CI | 4 job（Go vet+test / Web typecheck+build / Cross-build / Docs Pages）+ Release（tag 触发，6 平台 zip + SHA256SUMS） |
 | 未发布改动 | 无（CHANGELOG 无 `[未发布]` 段） |
-| 测试 | **Go 421 个用例 + 前端 95 个全绿**；Go 函数级覆盖率 48.8%（2026-12-04 统计） |
+| 测试 | **Go 421 个用例 + 前端 96 个全绿**；Go 函数级覆盖率 48.8%（2026-12-04 统计） |
 | MCP 能力 | stdio 本地+远程（v1.4.0）+ HTTP 传输 `/mcp`（v1.5.0）+ **resources/prompts（v1.7.0）**；OAuth 未做（API Token 已够用） |
 | 本地开发实例 | **已关闭**（2026-11-03）：8443 服务已停、端口释放、浏览器标签页已关；临时配置 `%TEMP%\opencode\argus-web\` 保留备用。数据 `data/argus.db` 原样保留（含 `admin` 账号） |
 
@@ -255,16 +255,37 @@ Go 381 + 前端 90 全绿；CI 全绿；v1.6.0 已发布（6 平台 zip + SHA256
 
 **用户侧待验证**：升级服务器 → **重新执行一次 IIS 部署** → 手机访问；部署记录若出现「本机证书链构建失败（可能缺少根证书）」，需更新服务器根证书（如 ISRG Root X1）。
 
+### 2.16 证书详情页横向溢出修复（v1.7.3，`f3d388c` / `c0a20cd` + tag）
+
+**反馈**：证书明细页内容溢出，出现左右滚动条。
+
+**定位**（代码层）：
+
+- 页头 `CardHeader` 被强制单行 `flex-row justify-between`，主域名无换行、5 个操作按钮 `flex gap-2` 不换行
+- 详情网格 `md:grid-cols-2` 的子项默认 `min-width:auto`，长 DNS 账户名 / 部署目标名会把列撑宽
+- 部署记录 / 任务记录是单行 `flex`，目标名 / 日期 / 校验和与长消息叠加后超宽
+- `SidebarInset` 与内容容器缺 `min-w-0`，上述 min-content 会继续撑宽整页
+
+**修复**：
+
+- 页头移动端纵向 / 桌面横向；主域名 `break-all` + title；按钮 `flex-wrap`
+- 详情网格子项 `[&>div]:min-w-0`；DNS 账户名 `break-words`；部署目标 Badge `max-w-full truncate` + title
+- 部署记录 / 任务记录 `flex-wrap`；长消息 `truncate` + title；校验和 / 类型 `shrink-0`
+- `SidebarInset` 与内容容器补 `min-w-0`
+- 回归测试：超长主域名使用 `break-all`（前端 96 全绿）；`tsc` / build / CI 全绿
+
+**发版**：v1.7.3（2026-12-14）。
+
 ## 3. 待办（TODO）
 
 ### P1 — 近期
 
 | # | 事项 | 说明 | 负责方 |
 |---|---|---|---|
-| T1 | **生产环境升级 v1.7.2 并启用 MCP HTTP** | 两步：①升级二进制（先 `argus backup`）；②`config.yaml` 加 `mcp.enabled: true` 并重启。v1.7.2 已包含 `/mcp`、resources/prompts、自动续期开关、PFX legacy、Apache/IIS 证书链修复 | 用户侧操作 |
+| T1 | **生产环境升级 v1.7.3 并启用 MCP HTTP** | 两步：①升级二进制（先 `argus backup`）；②`config.yaml` 加 `mcp.enabled: true` 并重启。v1.7.3 已包含 `/mcp`、resources/prompts、自动续期开关、PFX legacy、Apache/IIS 证书链修复、详情页溢出修复 | 用户侧操作 |
 | T2 | **M2 收尾** | HTTP 传输（`f238da3` + `caff1f6`）与 **resources/prompts（v1.7.0，T12）** 均已完成并实测。剩余仅 **OAuth 评估**（多用户各自登录授权，替代共享 token；当前 API Token 已够用，建议不做）。DNS rebinding 已由 SDK 默认防护 + 标准库跨源防护解决 | 待排期 |
 | T3 | ~~清理本地开发实例~~ | **已完成（2026-11-03）**：8443 服务已停、进程无残留、端口已释放、浏览器标签页已关；临时配置 `%TEMP%\opencode\argus-web\` 保留备用（启动脚本见 §5）。数据 `data/argus.db` 原样保留 | ✅ |
-| T17 | **验证 v1.7.2 的 IIS 证书链修复** | 升级服务器 → 重新部署一次 IIS 目标（脚本由服务器下发，Agent 无需升级）→ 手机访问；用 `openssl s_client` 确认下发 ≥2 张证书；若部署记录提示「本机证书链构建失败（可能缺少根证书）」，更新服务器根证书（ISRG Root X1） | 用户侧操作 |
+| T17 | **验证 IIS 证书链修复（v1.7.2+，当前 v1.7.3）** | 升级服务器 → 重新部署一次 IIS 目标（脚本由服务器下发，Agent 无需升级）→ 手机访问；用 `openssl s_client` 确认下发 ≥2 张证书；若部署记录提示「本机证书链构建失败（可能缺少根证书）」，更新服务器根证书（ISRG Root X1） | 用户侧操作 |
 
 ### P2 — 可选增强
 
@@ -343,6 +364,7 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\opencode\argus-mcp-verify.ps1
 | **`internal/testutil` 有 import cycle 陷阱** | 已拆出 `internal/testcert`（纯 stdlib，`GenTestCert`/`GenEd25519Key`/`RandSuffix`），`testutil` 只留 `live_server.go`/`docker.go`；certbundle/e2e 测试统一用它（T9，`40edb77`） |
 | **IIS 中间证书必须进 `LocalMachine\CA`** | 部分 Windows Server 的 `Import-PfxCertificate` 只放「个人」存储，HTTP.sys 不查该存储 → IIS 只下发叶子证书，手机报 `CERT_AUTHORITY_INVALID`。IIS 脚本已显式写 CA 并自检（v1.7.2） |
 | **AIA 补链默认拒绝私网** | `certchain.Complete` 生产默认只允许公网 http(s)，内网 CA 的 AIA 会被拒（记录日志但不阻断签发/导入）；需要时手动导入完整链 |
+| **长内容把页面撑宽** | 长域名 / 账户名 / 部署目标名 / 错误消息：容器需 `min-w-0`，不可断行文本用 `break-all` / `truncate`，flex 行加 `flex-wrap`；`SidebarInset` 也需 `min-w-0`（v1.7.3） |
 | **PowerShell here-string 匹配文件内容常失败** | 目标 Go 文件多为 LF 行尾，而 here-string 是 CRLF——匹配前先 `-replace "\r\n","\n"` 归一化；或直接用 edit 工具（ASCII 片段） |
 | **PS 5.1 无 3 参数 `Replace` / `IndexOf` 后要手动拼** | `$t.Replace($a,$b,1)` 会报"找不到替换"；用 `IndexOf` + `Substring` 拼接实现单次替换 |
 | **`go test -race` 本机跑不了** | 需 gcc/cgo，Windows 开发机未装；并发单测可跑，竞态检测靠 CI（Linux） |
